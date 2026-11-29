@@ -602,6 +602,7 @@ def _radiateurs_info() -> list:
             **e,
             "power_kw": power_kw,
             "draw_kw": draw_kw,
+            "program": (heating.get(e["entity_id"]) or {}).get("program"),
             "controlled": bool(config.RADIATEURS_TEMPO_ROUGE.get("enabled") and e["enabled"]),
             "managed_off": e["entity_id"] in managed_off,
             "state": ha_state.get("state", "unknown") if ha_state else None,
@@ -1181,6 +1182,7 @@ def _heating_flow(data: dict, poele_ha: dict | None, clim_ha: dict | None, radia
         radiator_items.append({"name": r.get("name") or r.get("entity_id", ""),
                                "known": bool(r.get("known")),
                                "on": on, "off": r.get("state") == "off", "cut": bool(r.get("managed_off")),
+                               "mode": r.get("state"), "program": r.get("program"),
                                "power_kw": power, "metered": bool(r.get("metered")),
                                "today_kwh": r.get("today_kwh", 0.0), "today_cost": r.get("today_cost", 0.0),
                                "cost_per_hour": round(draw * price, 2) if on else 0})

@@ -349,7 +349,8 @@ function flowTipContent(f, key) {
   return [rad.name,
     !rad.known ? 'État inconnu' : rad.on ? `En chauffe · ${perHour(rad.cost_per_hour)}`
       : rad.cut ? 'Coupé (jour rouge)' : rad.off ? 'Éteint' : 'Au repos (thermostat satisfait)',
-    `Aujourd'hui : ${kwh} kWh · ${flowEur(rad.today_cost || 0)}${rad.metered ? '' : ' (estimé)'}`];
+    `Aujourd'hui : ${kwh} kWh · ${flowEur(rad.today_cost || 0)}${rad.metered ? '' : ' (estimé)'}`,
+    ...(rad.program ? ['Cliquer pour voir sa programmation'] : [])];
 }
 
 function showFlowTip(card, node) {
@@ -391,11 +392,16 @@ function initFlowTips(card) {
     // Focus clavier seulement : le focus donné par un clic ou un toucher est géré par click
     node.addEventListener('pointerdown', () => { node._pointer = true; });
     node.addEventListener('focus', () => { if (!node._pointer) showFlowTip(card, node); });
+    node.addEventListener('keydown', e => { if (e.key === 'Enter') node.click(); });
     node.addEventListener('blur', () => { node._pointer = false; hideFlowTip(card); });
     // Toucher : ouvre / referme (à la souris, le survol suffit)
     node.addEventListener('click', e => {
       e.stopPropagation();
       node._pointer = false;
+      // Radiateur Atlantic : sa programmation
+      const key = node.dataset.tip;
+      const rad = key.startsWith('radi-') ? (card._flow?.radiateurs.items || [])[Number(key.slice(5))] : null;
+      if (rad?.program) { openRadiatorProgram(card, rad); return; }
       if (e.pointerType === 'mouse') return;
       const tip = card.querySelector('#flow-tip');
       if (tip && !tip.hidden && tip._node === node) hideFlowTip(card); else showFlowTip(card, node);
@@ -415,7 +421,8 @@ function renderRadiatorPanel(card, radiators, radLines) {
   list.innerHTML = radiators.map((rad, i) => {
     const [a, b] = radLines(rad);
     const share = maxKwh ? Math.round((rad.today_kwh || 0) / maxKwh * 100) : 0;
-    return `<li class="flow-radi-item${rad.on ? ' is-on' : ''}" style="--i:${i}">
+    const prog = rad.program ? ` has-prog" role="button" tabindex="0" data-prog="${i}" aria-label="Programmation de ${escapeHtml(rad.name)}` : '';
+    return `<li class="flow-radi-item${rad.on ? ' is-on' : ''}${prog}" style="--i:${i}">
       <span class="flow-radi-ic">${icon('heater')}</span>
       <span class="flow-radi-txt"><strong title="${escapeHtml(rad.name)}">${escapeHtml(rad.name)}</strong>
         <small>${escapeHtml([a, b].filter(Boolean).join(' · '))}</small>
@@ -423,6 +430,79 @@ function renderRadiatorPanel(card, radiators, radLines) {
     </li>`;
   }).join('');
   initRadiatorToggle(card);
+  if (!list.dataset.prog) {
+    list.dataset.prog = '1';
+    const open = e => {
+      const item = e.target.closest('[data-prog]');
+      const rad = item && (card._flow?.radiateurs.items || [])[Number(item.dataset.prog)];
+      if (rad?.program) openRadiatorProgram(card, rad);
+    };
+    list.addEventListener('click', open);
+    list.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); } });
+  }
+}
+
+// Programmation hebdomadaire d'un radiateur Atlantic (lue sur l'appareil) : créneaux Confort de chaque jour,
+// Éco le reste du temps, jour en cours mis en avant avec le repère « maintenant ».
+const PROG_DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+const progMin = hhmm => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
+
+function radiatorProgramNow(prog, now = new Date()) {
+  const day = (now.getDay() + 6) % 7;
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const fmt = hhmm => hhmm === '24:00' ? 'minuit' : hhmm.replace(':', ' h ');
+  const slots = prog.days[day] || [];
+  const current = slots.find(([a, b]) => progMin(a) <= nowMin && nowMin < progMin(b));
+  if (current) return { comfort: true, until: fmt(current[1]) };
+  const next = slots.find(([a]) => progMin(a) > nowMin);
+  if (next) return { comfort: false, until: fmt(next[0]) };
+  for (let i = 1; i <= 7; i++) {
+    const first = (prog.days[(day + i) % 7] || [])[0];
+    if (first) return { comfort: false, until: `${i === 1 ? 'demain' : PROG_DAYS[(day + i) % 7].toLowerCase()} ${fmt(first[0])}` };
+  }
+  return { comfort: false, until: null };
+}
+
+function openRadiatorProgram(card, rad) {
+  const dlg = card.querySelector('#radi-prog');
+  const prog = rad.program;
+  if (!dlg || !prog) return;
+  hideFlowTip(card);
+  const deg = v => v == null ? '' : v.toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' °C';
+  const now = new Date();
+  const today = (now.getDay() + 6) % 7;
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const at = radiatorProgramNow(prog, now);
+  const slotNow = `${at.comfort ? 'Confort' : 'Éco'} (${deg(at.comfort ? prog.comfort : prog.eco)})${at.until ? ` jusqu'à ${at.until}` : ''}`;
+  const mode = rad.cut ? 'Coupé par l\'appli (jour rouge) · reprise en programmation'
+    : rad.mode === 'heat' ? 'Mode manuel : la programmation ne s\'applique pas'
+    : rad.mode === 'off' ? 'Éteint'
+    : `Programmation · maintenant ${slotNow}`;
+  dlg.querySelector('#radi-prog-title span').textContent = rad.name;
+  dlg.querySelector('#radi-prog-sub').textContent = mode;
+  dlg.querySelector('[data-prog="comfort"]').textContent = deg(prog.comfort);
+  dlg.querySelector('[data-prog="eco"]').textContent = deg(prog.eco);
+  const rows = prog.days.map((slots, i) => {
+    const label = slots.length ? slots.map(([a, b]) => `${a}–${b}`).join(', ') : 'Éco toute la journée';
+    const rects = slots.map(([a, b]) => `<rect class="rp-comfort" x="${progMin(a)}" width="${progMin(b) - progMin(a)}" height="14"/>`).join('');
+    return `<div class="radi-prog-row${i === today ? ' is-today' : ''}">
+      <span class="radi-prog-day">${PROG_DAYS[i]}</span>
+      <span class="radi-prog-track">
+        <svg viewBox="0 0 1440 14" preserveAspectRatio="none" role="img" aria-label="${PROG_DAYS[i]} : Confort ${escapeHtml(label)}">
+          <rect class="rp-eco" width="1440" height="14"/>${rects}</svg>
+        ${i === today ? `<span class="radi-prog-now" style="left:${(nowMin / 1440 * 100).toFixed(2)}%"></span>` : ''}
+      </span>
+    </div>`;
+  }).join('');
+  dlg.querySelector('#radi-prog-week').innerHTML = rows + `<div class="radi-prog-row"><span></span>
+    <div class="flow-ribbon-axis">${[0, 6, 12, 18, 24].map(h => `<span style="left:${h / 24 * 100}%">${h} h</span>`).join('')}</div></div>`;
+  if (!dlg.dataset.init) {
+    dlg.dataset.init = '1';
+    dlg.querySelector('[data-prog-close]').addEventListener('click', () => dlg.close());
+    // Clic sur le fond (hors de la boîte) : fermeture
+    dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+  }
+  if (!dlg.open) dlg.showModal();
 }
 
 // Ouverture / fermeture du détail : nœud « Radiateurs » (clic, Entrée, Espace) et bouton ✕ ; posé une seule fois.

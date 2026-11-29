@@ -339,9 +339,36 @@ def _overkiz_device(cfg: dict, entity_id: str) -> tuple | None:
     return _overkiz_devices[entity_id]
 
 
+PROGRAM_DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+_HHMM = re.compile(r"(?:[01]\d|2[0-3]):[0-5]\d|24:00")
+
+
+def _overkiz_program(states: dict) -> dict | None:
+    """Programmation hebdomadaire d'un radiateur Atlantic : créneaux Confort de chaque jour, lundi d'abord
+    (`core:TimeProgramState`, créneaux vides « 00:00-00:00 » ignorés), températures Confort et Éco
+    (Confort − abaissement `io:SetpointLoweringTemperatureInProgModeState`). None si illisible."""
+    program = states.get("core:TimeProgramState")
+    if not isinstance(program, list):
+        return None
+    days = {}
+    for item in program:
+        for day, slots in (item.items() if isinstance(item, dict) else []):
+            days[day] = [[slot["start"], slot["end"]] for slot in slots if isinstance(slot, dict)
+                         and _HHMM.fullmatch(str(slot.get("start"))) and _HHMM.fullmatch(str(slot.get("end")))
+                         and slot["start"] < slot["end"]] if isinstance(slots, list) else []
+    if not all(day in days for day in PROGRAM_DAYS):
+        return None
+    comfort = states.get("core:ComfortRoomTemperatureState")
+    lowering = states.get("io:SetpointLoweringTemperatureInProgModeState")
+    comfort = float(comfort) if isinstance(comfort, (int, float)) else None
+    eco = comfort - lowering if comfort is not None and isinstance(lowering, (int, float)) else None
+    return {"days": [days[day] for day in PROGRAM_DAYS], "comfort": comfort, "eco": eco}
+
+
 def _overkiz_setup_heating(diag: dict) -> dict:
-    """{clé d'appareil: {"rate", "power_w"}} des appareils d'une passerelle qui publient un taux de chauffe
-    (`io:CurrentWorkingRateState`, 0–100 %), avec leur puissance nominale (`io:PowerState`, W) si connue."""
+    """{clé d'appareil: {"rate", "power_w", "program"}} des appareils d'une passerelle qui publient un taux de
+    chauffe (`io:CurrentWorkingRateState`, 0–100 %), avec leur puissance nominale (`io:PowerState`, W) et leur
+    programmation (`_overkiz_program`) si connues."""
     result = {}
     for device in ((diag.get("data") or {}).get("setup") or {}).get("devices") or []:
         url = device.get("deviceURL") or ""
@@ -351,13 +378,15 @@ def _overkiz_setup_heating(diag: dict) -> dict:
             continue
         power = states.get("io:PowerState")
         result[_overkiz_key(url)] = {"rate": float(rate),
-                                     "power_w": float(power) if isinstance(power, (int, float)) and power > 0 else None}
+                                     "power_w": float(power) if isinstance(power, (int, float)) and power > 0 else None,
+                                     "program": _overkiz_program(states)}
     return result
 
 
 def get_overkiz_heating(cfg: dict, entity_ids: list) -> dict:
     """Chauffe en cours des appareils Atlantic (Overkiz) parmi `entity_ids` :
-    {entity_id: {"rate": taux de chauffe 0–100 %, "power_w": puissance nominale ou None}}.
+    {entity_id: {"rate": taux de chauffe 0–100 %, "power_w": puissance nominale ou None,
+                 "program": programmation hebdomadaire (`_overkiz_program`) ou None}}.
 
     HA n'expose ni le taux ni la puissance (et pas `hvac_action` pour les sèche-serviettes) : on les lit dans
     les diagnostics d'un appareil (`/api/diagnostics`, qui interroge le cloud Overkiz et décrit toute la

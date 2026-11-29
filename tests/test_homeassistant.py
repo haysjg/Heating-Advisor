@@ -115,6 +115,38 @@ def _diagnostics(rate):
     }}
 
 
+PROGRAM = [{"monday": [{"start": "06:00", "end": "07:45"}, {"start": "18:30", "end": "20:30"},
+                        {"start": "00:00", "end": "00:00"}]},
+           {"tuesday": [{"start": "00:00", "end": "08:00"}, {"start": "20:00", "end": "24:00"}]},
+           {"wednesday": []}, {"thursday": [{"start": "25:00", "end": "26:00"}]}, {"friday": []},
+           {"saturday": [{"start": "07:45", "end": "09:45"}]}, {"sunday": []}]
+
+
+class TestOverkizProgram:
+    def test_weekly_program(self):
+        prog = ha._overkiz_program({"core:TimeProgramState": PROGRAM, "core:ComfortRoomTemperatureState": 17.5,
+                                    "io:SetpointLoweringTemperatureInProgModeState": 3.5})
+        assert prog == {"days": [[["06:00", "07:45"], ["18:30", "20:30"]], [["00:00", "08:00"], ["20:00", "24:00"]],
+                                 [], [], [], [["07:45", "09:45"]], []],
+                        "comfort": 17.5, "eco": 14.0}
+
+    def test_unreadable(self):
+        assert ha._overkiz_program({}) is None
+        assert ha._overkiz_program({"core:TimeProgramState": PROGRAM[:6]}) is None  # dimanche manquant
+        prog = ha._overkiz_program({"core:TimeProgramState": PROGRAM})
+        assert prog["comfort"] is None and prog["eco"] is None
+
+    def test_in_gateway_heating(self):
+        diag = _diagnostics(39)
+        diag["data"]["setup"]["devices"][1]["states"] += [
+            {"name": "core:TimeProgramState", "value": PROGRAM},
+            {"name": "core:ComfortRoomTemperatureState", "value": 18.5},
+            {"name": "io:SetpointLoweringTemperatureInProgModeState", "value": 5}]
+        heating = ha._overkiz_setup_heating(diag)
+        assert heating["2196/1055932"]["program"]["eco"] == 13.5
+        assert heating["2196/9013577"]["program"] is None
+
+
 class TestOverkizHeating:
     DEVICES = {
         "climate.serenis": '["entry1", "overkiz", "dev1", ["io://0817-8664-2196/1055932"]]',
@@ -137,9 +169,9 @@ class TestOverkizHeating:
     def test_one_call_for_whole_gateway(self, session):
         heating = ha.get_overkiz_heating(CFG, ["climate.serenis", "climate.calissia", "climate.lecture",
                                                "climate.autre", "switch.prise"])
-        assert heating == {"climate.serenis": {"rate": 39.0, "power_w": 1500.0},
-                           "climate.calissia": {"rate": 100.0, "power_w": 1250.0},
-                           "climate.lecture": {"rate": 10.0, "power_w": None}}
+        assert heating == {"climate.serenis": {"rate": 39.0, "power_w": 1500.0, "program": None},
+                           "climate.calissia": {"rate": 100.0, "power_w": 1250.0, "program": None},
+                           "climate.lecture": {"rate": 10.0, "power_w": None, "program": None}}
         assert session.get.call_count == 1
         assert session.get.call_args.args[0] == "http://ha.local:8123/api/diagnostics/config_entry/entry1/device/dev1"
         assert session.get.call_args.kwargs["headers"] == {"Authorization": "Bearer tok"}

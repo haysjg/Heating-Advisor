@@ -102,6 +102,11 @@ tuyaux des appareils en chauffe ; les appareils à l'arrêt s'estompent, ceux ab
   prioritaire sur celle de `/config` (`radiateurs.overkiz_power`) ; `/config` signale une puissance saisie
   différente. Puissance appelée = taux × nominale : coût horaire en cours, et estimation entre deux sauts du
   compteur d'énergie (index au kWh entier). La consommation du jour reste celle du compteur.
+- **Programmation d'un radiateur Atlantic** : toucher son nœud dans la carte « Flux d'énergie » (ou sa pastille quand
+  les radiateurs sont regroupés) ouvre sa programmation hebdomadaire, en lecture seule : créneaux Confort de chaque
+  jour (`core:TimeProgramState` des mêmes diagnostics, `homeassistant._overkiz_program`), Éco le reste du temps
+  (Confort − `io:SetpointLoweringTemperatureInProgModeState`), créneau en cours et mode (Programmation, manuel,
+  éteint, coupé jour rouge). À modifier dans l'appli Cozytouch.
 - Coût du jour : poêle et clim calculés comme l'agrégation mensuelle ; radiateurs depuis `radiator_daily`
   (minutes de chauffe, kWh et coût par jour et par radiateur, alimentée toutes les 10 min avec l'historique).
   Radiateur avec **compteur d'énergie** HA (`energy_entity_id`, `sensor.*` en Wh/kWh/MWh) : kWh réels = écart avec

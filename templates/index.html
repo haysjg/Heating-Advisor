@@ -371,6 +371,17 @@
         </div>
       </div>
       {% endif %}
+      {# Programmation d'un radiateur Atlantic : ouverte en touchant son nœud ou sa pastille, remplie par openRadiatorProgram #}
+      <dialog class="radi-prog" id="radi-prog" aria-labelledby="radi-prog-title">
+        <div class="radi-prog-head">
+          <h4 id="radi-prog-title">{{ icon('calendar') }}<span></span></h4>
+          <button type="button" class="flow-radi-close" data-prog-close aria-label="Fermer la programmation">✕</button>
+        </div>
+        <p class="radi-prog-sub" id="radi-prog-sub"></p>
+        <div class="radi-prog-week" id="radi-prog-week"></div>
+        <p class="radi-prog-legend"><i class="is-comfort"></i>Confort <span data-prog="comfort"></span><i class="is-eco"></i>Éco <span data-prog="eco"></span></p>
+        <p class="radi-prog-note">Programmation lue sur le radiateur, à modifier dans l'appli Cozytouch.</p>
+      </dialog>
       <div class="flow-total">
         <div class="flow-eur"><span id="ft-eur">—</span><small>/h en ce moment</small></div>
         <div class="flow-eur flow-today">
