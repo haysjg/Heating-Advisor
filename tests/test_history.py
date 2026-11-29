@@ -514,6 +514,20 @@ class TestRecordRadiators:
         history.record_radiators(rad(True, 101.0), 0.2, now=self.NOW + 2 * step)
         assert _radiator_rows()["climate.r"] == (20, 1.0, 0.2)
 
+    def test_metered_coarse_estimate_uses_draw_kw(self, base_config):
+        # Taux de chauffe Overkiz connu : estimation à la puissance appelée (0,6 kW), toujours déduite du saut
+        step = timedelta(minutes=10)
+        rad = lambda on, kwh: [{**_rad("climate.r", on, power_kw=1.5, metered=True, meter_kwh=kwh), "draw_kw": 0.6}]
+        history.record_radiators(rad(False, 100.0), 0.2, now=self.NOW)
+        history.record_radiators(rad(True, 100.0), 0.2, now=self.NOW + step)
+        assert _radiator_rows()["climate.r"] == (10, 0.1, 0.02)
+        history.record_radiators(rad(True, 101.0), 0.2, now=self.NOW + 2 * step)
+        assert _radiator_rows()["climate.r"] == (20, 1.0, 0.2)
+
+    def test_unmetered_uses_draw_kw(self, base_config):
+        history.record_radiators([{**_rad("climate.r", True, power_kw=1.5), "draw_kw": 0.6}], 0.2, now=self.NOW)
+        assert _radiator_rows()["climate.r"] == (10, 0.1, 0.02)
+
     def test_metered_coarse_estimate_capped_and_uses_observed_power(self, base_config):
         step = timedelta(minutes=10)
         # Jours précédents : 1 kWh pour 300 min de chauffe → 0,2 kW en moyenne

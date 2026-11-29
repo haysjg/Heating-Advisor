@@ -566,13 +566,17 @@ def _radiator_entities() -> list:
     return result
 
 
-def _radiator_ha_state(entity_id: str) -> dict | None:
+def _overkiz_heating(entities: list) -> dict:
+    """Taux de chauffe et puissance nominale des radiateurs Atlantic (Overkiz), lus dans les diagnostics HA."""
+    return ha_client.get_overkiz_heating(config.HOME_ASSISTANT, [e["entity_id"] for e in entities])
+
+
+def _radiator_ha_state(entity_id: str, heating: dict | None) -> dict | None:
     """État HA d'un radiateur. Un climate allumé sans `hvac_action` (sèche-serviettes Atlantic Serenis)
-    reçoit celle déduite de son taux de chauffe Overkiz, lu dans les diagnostics HA."""
+    reçoit celle déduite de son taux de chauffe Overkiz (heating, voir `_overkiz_heating`)."""
     ha_state = ha_client.get_entity_state(config.HOME_ASSISTANT, entity_id)
-    if radiateurs_module.lacks_heating_action(entity_id, ha_state):
-        rate = ha_client.get_overkiz_working_rate(config.HOME_ASSISTANT, entity_id)
-        ha_state = radiateurs_module.with_working_rate(ha_state, rate)
+    if heating and radiateurs_module.lacks_heating_action(entity_id, ha_state):
+        ha_state = radiateurs_module.with_working_rate(ha_state, heating["rate"])
     return ha_state
 
 
@@ -588,12 +592,16 @@ def _radiateurs_info() -> list:
     managed_off = _load_managed_off()
     today = history_module.radiators_today()
     ha_on = config.HOME_ASSISTANT.get("enabled")
+    heating = _overkiz_heating(entities) if ha_on else {}
     info = []
     for e in entities:
-        ha_state = _radiator_ha_state(e["entity_id"]) if ha_on else None
+        ha_state = _radiator_ha_state(e["entity_id"], heating.get(e["entity_id"])) if ha_on else None
         conso = today.get(e["entity_id"], {})
+        power_kw, draw_kw = radiateurs_module.overkiz_power(heating.get(e["entity_id"]), _radiator_power(e["entity_id"]))
         info.append({
             **e,
+            "power_kw": power_kw,
+            "draw_kw": draw_kw,
             "controlled": bool(config.RADIATEURS_TEMPO_ROUGE.get("enabled") and e["enabled"]),
             "managed_off": e["entity_id"] in managed_off,
             "state": ha_state.get("state", "unknown") if ha_state else None,
@@ -612,13 +620,16 @@ def _radiator_states() -> list:
     if not config.HOME_ASSISTANT.get("enabled"):
         return []
     states = []
-    for e in _radiator_entities():
-        ha_state = _radiator_ha_state(e["entity_id"])
+    entities = _radiator_entities()
+    heating = _overkiz_heating(entities)
+    for e in entities:
+        ha_state = _radiator_ha_state(e["entity_id"], heating.get(e["entity_id"]))
+        power_kw, draw_kw = radiateurs_module.overkiz_power(heating.get(e["entity_id"]), _radiator_power(e["entity_id"]))
         meter = None
         if e["energy_entity_id"]:
             meter = radiateurs_module.meter_kwh(ha_client.get_entity_state(config.HOME_ASSISTANT, e["energy_entity_id"]))
         states.append({"entity_id": e["entity_id"], "on": radiateurs_module.is_heating(ha_state),
-                       "power_kw": _radiator_power(e["entity_id"]), "metered": bool(e["energy_entity_id"]),
+                       "power_kw": power_kw, "draw_kw": draw_kw, "metered": bool(e["energy_entity_id"]),
                        "meter_kwh": meter})
     return states
 
@@ -1158,9 +1169,15 @@ def _heating_flow(data: dict, poele_ha: dict | None, clim_ha: dict | None, radia
     radiator_items, radiators_cost = [], 0.0
     for r in radiateurs_info:
         on = bool(r.get("on"))
-        power = _radiator_power(r.get("entity_id", ""))
-        # Radiateur mesuré : sa puissance moyenne observée, pas la pleine puissance (thermostat qui module)
-        draw = history_module.radiator_avg_kw(r.get("entity_id", ""), power) if r.get("metered") and on else power
+        power = r.get("power_kw") or _radiator_power(r.get("entity_id", ""))
+        # Puissance appelée : taux de chauffe Overkiz × nominale si connue ; sinon, radiateur mesuré :
+        # sa puissance moyenne observée, pas la pleine puissance (thermostat qui module)
+        if r.get("draw_kw") is not None:
+            draw = r["draw_kw"]
+        elif r.get("metered") and on:
+            draw = history_module.radiator_avg_kw(r.get("entity_id", ""), power)
+        else:
+            draw = power
         radiator_items.append({"name": r.get("name") or r.get("entity_id", ""),
                                "known": bool(r.get("known")),
                                "on": on, "off": r.get("state") == "off", "cut": bool(r.get("managed_off")),
@@ -2125,7 +2142,15 @@ def docs_page():
 def config_page():
     override = jsonstore.load(OVERRIDE_FILE, {})
     purchase = override.get("_poele_purchase", {}) if isinstance(override, dict) else {}
-    return render_template("config.html", config=config, purchase=purchase)
+    return render_template("config.html", config=config, purchase=purchase, device_powers=_radiator_device_powers())
+
+
+def _radiator_device_powers() -> dict:
+    """Puissance nominale (kW) annoncée par chaque radiateur Atlantic (Overkiz), pour signaler dans /config
+    une puissance saisie différente."""
+    if not config.HOME_ASSISTANT.get("enabled"):
+        return {}
+    return {eid: h["power_w"] / 1000 for eid, h in _overkiz_heating(_radiator_entities()).items() if h.get("power_w")}
 
 
 BACKGROUND_THEMES = ("aurora", "sky", "weather", "thermal", "fireside", "auto", "none")

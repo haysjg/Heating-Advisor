@@ -99,58 +99,74 @@ class TestTurnOnEntity:
 
 
 def _diagnostics(rate):
-    """Diagnostics Overkiz d'un appareil (forme de /api/diagnostics, URLs masquées par HA)."""
+    """Diagnostics Overkiz d'un appareil (forme de /api/diagnostics, URLs masquées par HA) : toute la passerelle."""
     return {"data": {
         "device": {"device_url": "io://****-****-2196/1055932", "controllable_name": "io:AtlanticElectricalTowelDryer"},
         "setup": {"devices": [
             {"deviceURL": "io://****-****-2196/9013577#1",
-             "states": [{"name": "io:CurrentWorkingRateState", "value": 100}]},
+             "states": [{"name": "io:CurrentWorkingRateState", "value": 100}, {"name": "io:PowerState", "value": 1250}]},
             {"deviceURL": "io://****-****-2196/1055932#1",
-             "states": [{"name": "core:OnOffState", "value": "on"},
+             "states": [{"name": "core:OnOffState", "value": "on"}, {"name": "io:PowerState", "value": 1500},
                         {"name": "io:CurrentWorkingRateState", "value": rate}]},
+            {"deviceURL": "io://****-****-2196/1055932#5", "states": [{"name": "core:TemperatureState", "value": 17}]},
+            {"deviceURL": "io://****-****-2196/2040100#1",
+             "states": [{"name": "io:CurrentWorkingRateState", "value": 10}]},
         ]},
     }}
 
 
-class TestOverkizWorkingRate:
+class TestOverkizHeating:
+    DEVICES = {
+        "climate.serenis": '["entry1", "overkiz", "dev1", ["io://0817-8664-2196/1055932"]]',
+        "climate.calissia": '["entry1", "overkiz", "dev2", ["io://0817-8664-2196/9013577"]]',
+        "climate.lecture": '["entry1", "overkiz", "dev3", ["io://0817-8664-2196/2040100"]]',
+        "climate.autre": '["entry2", "netatmo", "dev9", ["70:ee:50"]]',
+    }
+
     @pytest.fixture(autouse=True)
     def reset(self, session):
-        ha._rate_cache.clear()
+        ha._overkiz_setups.clear()
         ha._overkiz_devices.clear()
-        session.post.return_value = MagicMock(text='["entry1", "dev1"]', raise_for_status=MagicMock())
+
+        def post(url, json=None, **kw):
+            entity_id = next(e for e in self.DEVICES if f'"{e}"' in json["template"])
+            return MagicMock(text=self.DEVICES[entity_id], raise_for_status=MagicMock())
+        session.post.side_effect = post
         session.get.return_value = _resp(_diagnostics(39))
 
-    def test_reads_rate_of_own_device(self, session):
-        assert ha.get_overkiz_working_rate(CFG, "climate.serenis") == 39
+    def test_one_call_for_whole_gateway(self, session):
+        heating = ha.get_overkiz_heating(CFG, ["climate.serenis", "climate.calissia", "climate.lecture",
+                                               "climate.autre", "switch.prise"])
+        assert heating == {"climate.serenis": {"rate": 39.0, "power_w": 1500.0},
+                           "climate.calissia": {"rate": 100.0, "power_w": 1250.0},
+                           "climate.lecture": {"rate": 10.0, "power_w": None}}
+        assert session.get.call_count == 1
         assert session.get.call_args.args[0] == "http://ha.local:8123/api/diagnostics/config_entry/entry1/device/dev1"
         assert session.get.call_args.kwargs["headers"] == {"Authorization": "Bearer tok"}
 
     def test_cached_between_readings(self, session, monkeypatch):
-        ha.get_overkiz_working_rate(CFG, "climate.serenis")
+        ha.get_overkiz_heating(CFG, ["climate.serenis"])
         session.get.return_value = _resp(_diagnostics(0))
-        assert ha.get_overkiz_working_rate(CFG, "climate.serenis") == 39
+        assert ha.get_overkiz_heating(CFG, ["climate.serenis"])["climate.serenis"]["rate"] == 39.0
         assert session.get.call_count == 1 and session.post.call_count == 1
         now = ha.time.monotonic()
         monkeypatch.setattr(ha.time, "monotonic", lambda: now + ha.WORKING_RATE_TTL_SECONDS + 1)
-        assert ha.get_overkiz_working_rate(CFG, "climate.serenis") == 0
+        assert ha.get_overkiz_heating(CFG, ["climate.serenis"])["climate.serenis"]["rate"] == 0.0
         assert session.post.call_count == 1  # appareil mémorisé
 
-    def test_failure_returns_none_and_is_cached(self, session):
+    def test_failure_is_cached(self, session):
         session.get.side_effect = ha.requests.ConnectionError("cloud down")
-        assert ha.get_overkiz_working_rate(CFG, "climate.serenis") is None
-        assert ha.get_overkiz_working_rate(CFG, "climate.serenis") is None
+        assert ha.get_overkiz_heating(CFG, ["climate.serenis", "climate.calissia"]) == {}
+        assert ha.get_overkiz_heating(CFG, ["climate.serenis"]) == {}
         assert session.get.call_count == 1
 
-    def test_missing_rate_or_device(self, session):
-        session.get.return_value = _resp({"data": {"device": {"device_url": "io://x/1"}, "setup": {"devices": []}}})
-        assert ha.get_overkiz_working_rate(CFG, "climate.serenis") is None
-        ha._rate_cache.clear()
-        ha._overkiz_devices.clear()
-        session.post.return_value = MagicMock(text='[null, null]', raise_for_status=MagicMock())
-        assert ha.get_overkiz_working_rate(CFG, "climate.autre") is None
+    def test_template_failure_retried_later(self, session):
+        session.post.side_effect = ha.requests.ConnectionError("down")
+        assert ha.get_overkiz_heating(CFG, ["climate.serenis"]) == {}
+        assert "climate.serenis" not in ha._overkiz_devices
 
     def test_not_configured(self):
-        assert ha.get_overkiz_working_rate({"enabled": False}, "climate.serenis") is None
+        assert ha.get_overkiz_heating({"enabled": False}, ["climate.serenis"]) == {}
 
 
 def test_unknown_entity_returns_none(session):

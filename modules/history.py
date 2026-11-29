@@ -744,13 +744,14 @@ def radiator_avg_kw(entity_id: str, power_kw: float, now: datetime | None = None
 
 def record_radiators(radiators: list, price: float, now: datetime | None = None) -> None:
     """Ajoute l'intervalle de 10 min écoulé à radiator_daily, pour chaque radiateur :
-    {"entity_id", "on" (en chauffe), "power_kw", "metered" (compteur d'énergie HA configuré), "meter_kwh"}.
+    {"entity_id", "on" (en chauffe), "power_kw", "draw_kw" (puissance appelée, taux de chauffe Overkiz, ou None),
+    "metered" (compteur d'énergie HA configuré), "meter_kwh"}.
 
     Radiateur mesuré : kWh = écart avec le relevé précédent du compteur (radiator_meter), au tarif du moment ;
     compteur indisponible → rien n'est compté, l'écart sera rattrapé au relevé suivant.
     Compteur figé alors que le radiateur chauffe (index au kWh entier) : estimation provisoire à sa puissance
-    moyenne observée, plafonnée à RADIATOR_METER_PENDING_MAX_KWH et déduite du saut suivant du compteur.
-    Sans compteur, estimation haute : un radiateur en chauffe est compté à pleine puissance.
+    appelée (draw_kw) ou, à défaut, moyenne observée, plafonnée à RADIATOR_METER_PENDING_MAX_KWH et déduite du saut suivant du compteur.
+    Sans compteur : puissance appelée si connue, sinon estimation haute à pleine puissance.
     """
     now = now or datetime.now()
     day, ts = now.date().isoformat(), now.isoformat(timespec="seconds")
@@ -759,8 +760,9 @@ def record_radiators(radiators: list, price: float, now: datetime | None = None)
             rows = []
             for r in radiators:
                 minutes = 10 if r["on"] else 0
+                draw_kw = r.get("draw_kw")
                 if not r.get("metered"):
-                    kwh = r["power_kw"] * 10 / 60 if r["on"] else 0.0
+                    kwh = (r["power_kw"] if draw_kw is None else draw_kw) * 10 / 60 if r["on"] else 0.0
                 else:
                     kwh = 0.0
                     current = r.get("meter_kwh")
@@ -775,7 +777,8 @@ def record_radiators(radiators: list, price: float, now: datetime | None = None)
                                 kwh = max(delta - prev[2], 0.0)
                             elif r["on"]:
                                 pending = prev[2]
-                                kwh = min(_radiator_avg_kw(conn, r["entity_id"], r["power_kw"], day) * 10 / 60,
+                                kw = _radiator_avg_kw(conn, r["entity_id"], r["power_kw"], day) if draw_kw is None else draw_kw
+                                kwh = min(kw * 10 / 60,
                                           max(RADIATOR_METER_PENDING_MAX_KWH - pending, 0.0))
                                 pending += kwh
                             else:

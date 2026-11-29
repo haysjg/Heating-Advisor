@@ -90,6 +90,18 @@ class TestWorkingRate:
         assert not radiateurs.heating_known(radiateurs.with_working_rate(self.SERENIS, None))
 
 
+class TestOverkizPower:
+    def test_device_power_and_draw(self):
+        assert radiateurs.overkiz_power({"rate": 39.0, "power_w": 1500.0}, 2.0) == (1.5, 0.585)
+        assert radiateurs.overkiz_power({"rate": 0.0, "power_w": 750.0}, 0.75) == (0.75, 0.0)
+
+    def test_configured_power_without_device_power(self):
+        assert radiateurs.overkiz_power({"rate": 50.0, "power_w": None}, 2.0) == (2.0, 1.0)
+
+    def test_not_overkiz(self):
+        assert radiateurs.overkiz_power(None, 2.0) == (2.0, None)
+
+
 class TestHeatingKnown:
     def test_known(self):
         assert radiateurs.heating_known({"state": "auto", "attributes": {"hvac_action": "idle"}})

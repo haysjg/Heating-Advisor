@@ -308,70 +308,94 @@ def find_energy_sensor(cfg: dict, entity_id: str) -> list:
     return [eid for *_, eid in sorted(found)]
 
 
-# Taux de chauffe Overkiz : diagnostics lus au plus une fois par relevé de l'historique (10 min)
+# Chauffe des appareils Overkiz : diagnostics lus au plus une fois par relevé de l'historique (10 min)
 WORKING_RATE_TTL_SECONDS = 9 * 60
-_rate_lock = threading.Lock()
-_rate_cache = {}      # entity_id -> (instant, taux ou None)
-_overkiz_devices = {}  # entity_id -> (config_entry_id, device_id)
+_overkiz_lock = threading.Lock()
+_overkiz_devices = {}  # entity_id -> (config_entry_id, device_id, clé d'appareil) ou None (pas Overkiz)
+_overkiz_setups = {}   # config_entry_id -> (instant, {clé d'appareil: {"rate", "power_w"}} ou None)
 
 
-def _overkiz_device(cfg: dict, entity_id: str) -> tuple:
-    """(config_entry_id, device_id) de l'appareil HA d'une entité, via l'API template (mémorisé)."""
+def _overkiz_key(device_url: str) -> str:
+    """Clé d'un appareil Overkiz commune à son identifiant HA (io://0817-8664-2196/1055932) et à son URL
+    dans les diagnostics, masquée par HA (io://****-****-2196/1055932#1) : « 2196/1055932 »."""
+    return device_url.split("#")[0].rsplit("-", 1)[-1]
+
+
+def _overkiz_device(cfg: dict, entity_id: str) -> tuple | None:
+    """(config_entry_id, device_id, clé d'appareil) d'une entité Overkiz, None pour une autre intégration
+    (via l'API template, mémorisé). Lève une exception si HA ne répond pas."""
     if entity_id not in _overkiz_devices:
-        template = ("{% set e = " + json.dumps(entity_id) + " %}"
-                    "{{ [config_entry_id(e), device_id(e)] | tojson }}")
+        template = ("{% set e = " + json.dumps(entity_id) + " %}{% set c = config_entry_id(e) %}"
+                    "{% set d = device_id(e) %}"
+                    "{{ [c, config_entry_attr(c, 'domain') if c else none, d,"
+                    " (device_attr(d, 'identifiers') | map('last') | list) if d else []] | tojson }}")
         resp = _session.post(f"{cfg['url'].rstrip('/')}/api/template", json={"template": template},
                              headers={"Authorization": f"Bearer {decrypt_password(cfg['token'])}"},
                              timeout=READ_TIMEOUT)
         resp.raise_for_status()
-        entry_id, device_id = json.loads(resp.text or "[null, null]")
-        if not entry_id or not device_id:
-            raise LookupError(f"appareil de {entity_id} introuvable dans Home Assistant")
-        _overkiz_devices[entity_id] = (entry_id, device_id)
+        entry_id, domain, device_id, identifiers = json.loads(resp.text or "[null, null, null, []]")
+        overkiz = domain == "overkiz" and device_id and identifiers
+        _overkiz_devices[entity_id] = (entry_id, device_id, _overkiz_key(str(identifiers[0]))) if overkiz else None
     return _overkiz_devices[entity_id]
 
 
-def _working_rate_from_diagnostics(diag: dict) -> int | None:
-    """Taux de chauffe (`io:CurrentWorkingRateState`, 0–100 %) de l'appareil dans ses diagnostics Overkiz."""
-    data = diag.get("data") or {}
-    url = (data.get("device") or {}).get("device_url")
-    for device in (data.get("setup") or {}).get("devices") or []:
-        if url and device.get("deviceURL") == f"{url}#1":
-            for state in device.get("states") or []:
-                if state.get("name") == "io:CurrentWorkingRateState":
-                    return int(state["value"])
-    return None
+def _overkiz_setup_heating(diag: dict) -> dict:
+    """{clé d'appareil: {"rate", "power_w"}} des appareils d'une passerelle qui publient un taux de chauffe
+    (`io:CurrentWorkingRateState`, 0–100 %), avec leur puissance nominale (`io:PowerState`, W) si connue."""
+    result = {}
+    for device in ((diag.get("data") or {}).get("setup") or {}).get("devices") or []:
+        url = device.get("deviceURL") or ""
+        states = {st.get("name"): st.get("value") for st in device.get("states") or []}
+        rate = states.get("io:CurrentWorkingRateState")
+        if not url.endswith("#1") or not isinstance(rate, (int, float)):
+            continue
+        power = states.get("io:PowerState")
+        result[_overkiz_key(url)] = {"rate": float(rate),
+                                     "power_w": float(power) if isinstance(power, (int, float)) and power > 0 else None}
+    return result
 
 
-def get_overkiz_working_rate(cfg: dict, entity_id: str) -> int | None:
-    """Taux de chauffe en cours d'un appareil Atlantic (Overkiz), 0–100 %, ou None.
+def get_overkiz_heating(cfg: dict, entity_ids: list) -> dict:
+    """Chauffe en cours des appareils Atlantic (Overkiz) parmi `entity_ids` :
+    {entity_id: {"rate": taux de chauffe 0–100 %, "power_w": puissance nominale ou None}}.
 
-    HA ne l'expose pas pour les sèche-serviettes (pas de `hvac_action`) : on le lit dans les diagnostics
-    de l'appareil (`/api/diagnostics`, qui interroge le cloud Overkiz), au plus toutes les
-    WORKING_RATE_TTL_SECONDS ; un échec est mémorisé aussi longtemps.
+    HA n'expose ni le taux ni la puissance (et pas `hvac_action` pour les sèche-serviettes) : on les lit dans
+    les diagnostics d'un appareil (`/api/diagnostics`, qui interroge le cloud Overkiz et décrit toute la
+    passerelle), un appel par passerelle au plus toutes les WORKING_RATE_TTL_SECONDS ; un échec est mémorisé
+    aussi longtemps. Entités d'une autre intégration ou absentes des diagnostics : omises.
     """
     if not cfg.get("enabled") or not cfg.get("url") or not cfg.get("token"):
-        return None
-    with _rate_lock:
-        cached = _rate_cache.get(entity_id)
-        if cached and time.monotonic() - cached[0] < WORKING_RATE_TTL_SECONDS:
-            return cached[1]
-        rate = None
-        try:
-            entry_id, device_id = _overkiz_device(cfg, entity_id)
-            resp = _session.get(
-                f"{cfg['url'].rstrip('/')}/api/diagnostics/config_entry/{entry_id}/device/{device_id}",
-                headers={"Authorization": f"Bearer {decrypt_password(cfg['token'])}"},
-                timeout=SERVICE_TIMEOUT,
-            )
-            resp.raise_for_status()
-            rate = _working_rate_from_diagnostics(resp.json())
-            if rate is None:
-                logger.warning("HA : taux de chauffe Overkiz absent des diagnostics de %s", entity_id)
-        except Exception as e:
-            logger.error("HA get_overkiz_working_rate(%s) échoué : %s", entity_id, e)
-        _rate_cache[entity_id] = (time.monotonic(), rate)
-        return rate
+        return {}
+    result = {}
+    with _overkiz_lock:
+        for entity_id in entity_ids:
+            if not entity_id.startswith("climate."):
+                continue
+            try:
+                device = _overkiz_device(cfg, entity_id)
+            except Exception as e:
+                logger.error("HA : appareil Overkiz de %s introuvable : %s", entity_id, e)
+                continue
+            if device is None:
+                continue
+            entry_id, device_id, key = device
+            cached = _overkiz_setups.get(entry_id)
+            if not cached or time.monotonic() - cached[0] >= WORKING_RATE_TTL_SECONDS:
+                setup = None
+                try:
+                    resp = _session.get(
+                        f"{cfg['url'].rstrip('/')}/api/diagnostics/config_entry/{entry_id}/device/{device_id}",
+                        headers={"Authorization": f"Bearer {decrypt_password(cfg['token'])}"},
+                        timeout=SERVICE_TIMEOUT,
+                    )
+                    resp.raise_for_status()
+                    setup = _overkiz_setup_heating(resp.json())
+                except Exception as e:
+                    logger.error("HA : diagnostics Overkiz illisibles (%s) : %s", entity_id, e)
+                cached = _overkiz_setups[entry_id] = (time.monotonic(), setup)
+            if cached[1] and key in cached[1]:
+                result[entity_id] = cached[1][key]
+    return result
 
 
 def turn_off_entity(cfg: dict, entity_id: str) -> bool:

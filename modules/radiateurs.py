@@ -101,13 +101,13 @@ _ENERGY_UNITS = {"Wh": 0.001, "kWh": 1.0, "MWh": 1000.0}
 
 def lacks_heating_action(entity_id: str, ha_state: dict | None) -> bool:
     """Climate allumé qui ne publie pas `hvac_action` (sèche-serviettes Atlantic Serenis via Overkiz) :
-    son taux de chauffe est à lire ailleurs (`homeassistant.get_overkiz_working_rate`)."""
+    son taux de chauffe est à lire ailleurs (`homeassistant.get_overkiz_heating`)."""
     return (entity_id.startswith("climate.") and bool(ha_state)
             and ha_state.get("state") not in ("off", "unavailable", "unknown")
             and (ha_state.get("attributes") or {}).get("hvac_action") is None)
 
 
-def with_working_rate(ha_state: dict, rate: int | None) -> dict:
+def with_working_rate(ha_state: dict, rate: float | None) -> dict:
     """État HA complété par le taux de chauffe Overkiz (0–100 %) : `hvac_action` « heating » s'il est
     positif, « idle » sinon. Taux inconnu : état inchangé."""
     if rate is None:
@@ -115,6 +115,17 @@ def with_working_rate(ha_state: dict, rate: int | None) -> dict:
     attributes = {**(ha_state.get("attributes") or {}),
                   "hvac_action": "heating" if rate > 0 else "idle", "working_rate": rate}
     return {**ha_state, "attributes": attributes}
+
+
+def overkiz_power(heating: dict | None, configured_kw: float) -> tuple[float, float | None]:
+    """(puissance nominale, puissance appelée) d'un radiateur, en kW. heating : {"rate", "power_w"} lu dans
+    les diagnostics Overkiz (`homeassistant.get_overkiz_heating`), None pour un autre radiateur.
+    Nominale : celle annoncée par l'appareil, sinon celle de /config ; appelée : taux de chauffe × nominale,
+    None sans taux connu."""
+    if not heating:
+        return configured_kw, None
+    nominal = heating["power_w"] / 1000 if heating.get("power_w") else configured_kw
+    return nominal, round(nominal * heating["rate"] / 100, 3)
 
 
 def is_heating(ha_state: dict | None) -> bool:

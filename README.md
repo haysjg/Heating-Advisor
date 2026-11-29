@@ -85,15 +85,23 @@ tuyaux des appareils en chauffe ; les appareils à l'arrêt s'estompent, ceux ab
 - État réel lu dans Home Assistant (allumages manuels compris) ; durée de marche depuis la première lecture « on »
   de la série en cours (`history.heating_today`, lectures toutes les 10 min).
 - Coût horaire en cours : poêle au coût fixe, clim à sa puissance électrique estimée (courbe COP), radiateurs en
-  chauffe à leur puissance (kW, réglable par radiateur dans `/config`, `RADIATEURS_TEMPO_ROUGE.default_power_kw`
-  = 2 kW sinon), au tarif Tempo du moment. « En chauffe » (`radiateurs.is_heating`) : `hvac_action == "heating"`
+  chauffe à leur **puissance appelée** quand elle est connue (Atlantic via Overkiz : taux de chauffe × puissance
+  nominale, voir ci-dessous), sinon à leur puissance moyenne observée (radiateur avec compteur) ou à leur puissance
+  (kW, réglable par radiateur dans `/config`, `RADIATEURS_TEMPO_ROUGE.default_power_kw` = 2 kW sinon), au tarif
+  Tempo du moment. « En chauffe » (`radiateurs.is_heating`) : `hvac_action == "heating"`
   quand l'entité le fournit (thermostat intégré, ex. Atlantic via Overkiz), sinon état `on` (prise). Un climate
   allumé sans `hvac_action` (sèche-serviettes Atlantic Serenis via Overkiz) : HA ne publie pas son état de chauffe,
-  l'appli lit son taux de chauffe Overkiz (`io:CurrentWorkingRateState`, 0–100 %) dans les diagnostics HA
-  (`/api/diagnostics/config_entry/<entrée>/device/<appareil>`, jeton d'un compte **admin** requis, appel au cloud
-  Overkiz, au plus toutes les 9 min : `homeassistant.get_overkiz_working_rate`) ; taux > 0 = en chauffe
-  (`radiateurs.with_working_rate`). Diagnostics indisponibles : « état inconnu » (`radiateurs.heating_known`),
-  compté hors chauffe. Sa consommation vient toujours de son compteur.
+  l'appli le déduit de son taux de chauffe (taux > 0 = en chauffe, `radiateurs.with_working_rate`). Diagnostics
+  indisponibles : « état inconnu » (`radiateurs.heating_known`), compté hors chauffe.
+- **Radiateurs Atlantic (Overkiz)** : `homeassistant.get_overkiz_heating` lit dans les diagnostics HA
+  (`/api/diagnostics/config_entry/<entrée>/device/<appareil>`, jeton d'un compte **admin** requis) le taux de
+  chauffe (`io:CurrentWorkingRateState`, 0–100 %) et la puissance nominale (`io:PowerState`, W) de chaque
+  appareil. Un seul appel par passerelle (les diagnostics décrivent tous ses appareils), qui interroge le cloud
+  Overkiz, au plus toutes les 9 min ; un échec est mémorisé aussi longtemps. Appareil relié à l'entité par l'API
+  template (`config_entry_id`, `device_attr(…, 'identifiers')`), mémorisé. Puissance nominale de l'appareil
+  prioritaire sur celle de `/config` (`radiateurs.overkiz_power`) ; `/config` signale une puissance saisie
+  différente. Puissance appelée = taux × nominale : coût horaire en cours, et estimation entre deux sauts du
+  compteur d'énergie (index au kWh entier). La consommation du jour reste celle du compteur.
 - Coût du jour : poêle et clim calculés comme l'agrégation mensuelle ; radiateurs depuis `radiator_daily`
   (minutes de chauffe, kWh et coût par jour et par radiateur, alimentée toutes les 10 min avec l'historique).
   Radiateur avec **compteur d'énergie** HA (`energy_entity_id`, `sensor.*` en Wh/kWh/MWh) : kWh réels = écart avec

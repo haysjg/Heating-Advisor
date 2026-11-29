@@ -193,6 +193,21 @@ def test_heating_flow_metered_radiator_uses_observed_power(app_module, monkeypat
     assert f["today_cost"] == 0.0123
 
 
+def test_heating_flow_puissance_appelee_overkiz(app_module, monkeypatch):
+    # Taux de chauffe Overkiz connu : puissance appelée, ni moyenne observée ni pleine puissance
+    monkeypatch.setattr(app_module.history_module, "heating_today",
+                        lambda cfg: {"since": {"poele": None, "clim": None},
+                                     "today_cost": {"poele": 0, "clim": 0, "total": 0}})
+    monkeypatch.setattr(app_module.history_module, "radiator_avg_kw", lambda entity_id, power: 0.2)
+    data = {"tempo": {"today": {"color": "BLUE", "label": "Bleu"}, "current_period": "HC"}}
+    radiateurs = [{"entity_id": "climate.r", "name": "Sdb", "state": "auto", "on": True, "known": True,
+                   "metered": True, "power_kw": 1.5, "draw_kw": 0.585}]
+    f = app_module._heating_flow(data, {"state": "off"}, None, radiateurs)
+    price = app_module.config.TEMPO_PRICES["BLUE"]["HC"]
+    assert f["cost_per_hour"] == round(0.585 * price, 4)
+    assert f["radiateurs"]["items"][0]["power_kw"] == 1.5
+
+
 def test_heating_flow_jour_rouge(app_module, monkeypatch):
     monkeypatch.setattr(app_module.history_module, "heating_today",
                         lambda cfg: {"since": {"poele": "2026-11-14T13:00:00", "clim": None},
@@ -256,12 +271,32 @@ def test_record_radiators_suivis_et_compteur(app_module, monkeypatch):
     states = {"climate.i2g_actuator_4": {"state": "auto", "attributes": {"hvac_action": "heating"}},
               "sensor.lecture_energy": {"state": "4251000", "attributes": {"unit_of_measurement": "Wh"}}}
     monkeypatch.setattr(app_module.ha_client, "get_entity_state", lambda cfg, eid: states.get(eid))
+    monkeypatch.setattr(app_module.ha_client, "get_overkiz_heating", lambda cfg, eids: {})
     seen = {}
     monkeypatch.setattr(app_module.history_module, "record_radiators", lambda r, price: seen.update(rows=r))
     app_module._record_radiators({"tempo": {}})
     # Règle jour rouge désactivée et radiateur non piloté : sa consommation est quand même suivie
-    assert seen["rows"] == [{"entity_id": "climate.i2g_actuator_4", "on": True, "power_kw": 2.0,
+    assert seen["rows"] == [{"entity_id": "climate.i2g_actuator_4", "on": True, "power_kw": 2.0, "draw_kw": None,
                              "metered": True, "meter_kwh": 4251.0}]
+
+
+def test_record_radiators_taux_de_chauffe_overkiz(app_module, monkeypatch):
+    """Sèche-serviettes sans hvac_action : en chauffe, puissance nominale et appelée d'après Overkiz."""
+    monkeypatch.setitem(app_module.config.HOME_ASSISTANT, "enabled", True)
+    monkeypatch.setitem(app_module.config.RADIATEURS_TEMPO_ROUGE, "entities",
+                        [{"entity_id": "climate.serenis", "name": "Sdb", "enabled": True, "power_kw": 2.0},
+                         {"entity_id": "switch.combles", "name": "Combles", "enabled": True, "power_kw": 2.0}])
+    states = {"climate.serenis": {"state": "auto", "attributes": {"preset_mode": "prog"}},
+              "switch.combles": {"state": "on"}}
+    monkeypatch.setattr(app_module.ha_client, "get_entity_state", lambda cfg, eid: states.get(eid))
+    asked = []
+    monkeypatch.setattr(app_module.ha_client, "get_overkiz_heating",
+                        lambda cfg, eids: asked.append(eids) or {"climate.serenis": {"rate": 39.0, "power_w": 1500.0}})
+    rows = {r["entity_id"]: r for r in app_module._radiator_states()}
+    assert asked == [["climate.serenis", "switch.combles"]]
+    assert rows["climate.serenis"]["on"] is True
+    assert (rows["climate.serenis"]["power_kw"], rows["climate.serenis"]["draw_kw"]) == (1.5, 0.585)
+    assert (rows["switch.combles"]["power_kw"], rows["switch.combles"]["draw_kw"]) == (2.0, None)
 
 
 def test_historique_compte_les_radiateurs_en_chauffe(app_module, monkeypatch):
@@ -338,3 +373,17 @@ def test_config_page_affiche_reprise(client, app_module, monkeypatch):
     _login(client)
     html = client.get("/config").get_data(as_text=True)
     assert 'class="radiateur-resume" value="22:30"' in html
+
+
+def test_config_page_signale_puissance_differente(client, app_module, monkeypatch):
+    """Puissance saisie ≠ puissance nominale annoncée par l'appareil Atlantic : signalée dans /config."""
+    monkeypatch.setitem(app_module.config.HOME_ASSISTANT, "enabled", True)
+    monkeypatch.setitem(app_module.config.RADIATEURS_TEMPO_ROUGE, "entities",
+                        [{"entity_id": "climate.sdb", "name": "Sdb", "enabled": True, "power_kw": 2.0},
+                         {"entity_id": "climate.fanny", "name": "Fanny", "enabled": True, "power_kw": 1.25}])
+    monkeypatch.setattr(app_module.ha_client, "get_overkiz_heating", lambda cfg, eids: {
+        "climate.sdb": {"rate": 0.0, "power_w": 1500.0}, "climate.fanny": {"rate": 100.0, "power_w": 1250.0}})
+    _login(client)
+    html = client.get("/config").get_data(as_text=True)
+    assert html.count("radiateur-power-mismatch") == 1
+    assert "l&#39;appareil annonce 1.5 kW" in html or "l'appareil annonce 1.5 kW" in html
