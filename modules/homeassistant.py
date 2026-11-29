@@ -327,12 +327,35 @@ def turn_off_entity(cfg: dict, entity_id: str) -> bool:
         return False
 
 
+def _resume_hvac_mode(cfg: dict, entity_id: str) -> str | None:
+    """Mode de rallumage d'un climate : « auto » (programmation interne, Atlantic via Overkiz) s'il le propose.
+    `climate.turn_on` le mettrait en « heat », le mode manuel qui chauffe en continu à la consigne."""
+    if not entity_id.startswith("climate."):
+        return None
+    try:
+        modes = (_get_entity(cfg, entity_id).get("attributes") or {}).get("hvac_modes") or []
+    except Exception:
+        return None
+    return "auto" if "auto" in modes else None
+
+
 def turn_on_entity(cfg: dict, entity_id: str) -> bool:
-    """Allume une entité HA (climate, switch, etc.)."""
+    """Allume une entité HA (climate, switch, etc.). Un climate qui propose le mode « auto » y est remis
+    (programmation), sinon `turn_on`."""
     if not cfg.get("enabled") or not cfg.get("url") or not cfg.get("token"):
         return False
     domain = entity_id.split(".")[0]
     try:
+        hvac_mode = _resume_hvac_mode(cfg, entity_id)
+        if hvac_mode:
+            _request(
+                f"{cfg['url'].rstrip('/')}/api/services/climate/set_hvac_mode",
+                cfg["token"],
+                method="POST",
+                body={"entity_id": entity_id, "hvac_mode": hvac_mode},
+            )
+            logger.info("HA : %s allumé en mode %s", entity_id, hvac_mode)
+            return True
         _request(
             f"{cfg['url'].rstrip('/')}/api/services/{domain}/turn_on",
             cfg["token"],

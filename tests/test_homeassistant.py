@@ -70,6 +70,34 @@ def test_command_invalidates_snapshot(session):
     assert post.kwargs["timeout"] == ha.SERVICE_TIMEOUT
 
 
+class TestTurnOnEntity:
+    """Rallumage d'un radiateur : en programmation (« auto ») plutôt qu'en manuel (« heat »)."""
+
+    def _posts(self, session):
+        return [(c.args[1], c.kwargs["json"]) for c in session.request.call_args_list if c.args[0] == "POST"]
+
+    def _states(self, session, attributes):
+        states = STATES + [{"entity_id": "climate.radiateur", "state": "off", "attributes": attributes}]
+        session.request.side_effect = lambda method, url, **kw: _resp(states if method == "GET" else [])
+
+    def test_climate_with_auto_resumes_programming(self, session):
+        self._states(session, {"hvac_modes": ["off", "heat", "auto"]})
+        assert ha.turn_on_entity(CFG, "climate.radiateur") is True
+        assert self._posts(session) == [("http://ha.local:8123/api/services/climate/set_hvac_mode",
+                                         {"entity_id": "climate.radiateur", "hvac_mode": "auto"})]
+
+    def test_climate_without_auto_uses_turn_on(self, session):
+        self._states(session, {"hvac_modes": ["off", "heat"]})
+        assert ha.turn_on_entity(CFG, "climate.radiateur") is True
+        assert self._posts(session) == [("http://ha.local:8123/api/services/climate/turn_on",
+                                         {"entity_id": "climate.radiateur"})]
+
+    def test_switch_uses_turn_on(self, session):
+        assert ha.turn_on_entity(CFG, "switch.prise") is True
+        assert self._posts(session) == [("http://ha.local:8123/api/services/switch/turn_on",
+                                         {"entity_id": "switch.prise"})]
+
+
 def test_unknown_entity_returns_none(session):
     assert ha.get_entity_state(CFG, "switch.inconnu") is None
 
