@@ -387,3 +387,25 @@ def test_config_page_signale_puissance_differente(client, app_module, monkeypatc
     html = client.get("/config").get_data(as_text=True)
     assert html.count("radiateur-power-mismatch") == 1
     assert "l&#39;appareil annonce 1.5 kW" in html or "l'appareil annonce 1.5 kW" in html
+
+
+def test_statut_radiateurs_mode_et_chauffe(app_module, monkeypatch):
+    """Panneau Contrôles : état réel (mode et chauffe) de chaque radiateur, Serenis compris."""
+    monkeypatch.setitem(app_module.config.HOME_ASSISTANT, "enabled", True)
+    monkeypatch.setattr(app_module.config, "RADIATEURS_TEMPO_ROUGE", {"enabled": True, "entities": [
+        {"entity_id": "climate.calissia", "name": "Chambre", "enabled": True},
+        {"entity_id": "climate.serenis", "name": "Sdb", "enabled": True},
+        {"entity_id": "switch.combles", "name": "Combles", "enabled": True}]})
+    monkeypatch.setattr(app_module, "_load_managed_off", lambda: ["switch.combles"])
+    states = {"climate.calissia": {"state": "auto", "attributes": {"hvac_action": "idle"}},
+              "climate.serenis": {"state": "heat", "attributes": {}},
+              "switch.combles": {"state": "off"}}
+    monkeypatch.setattr(app_module.ha_client, "get_entity_state", lambda cfg, eid: states.get(eid))
+    monkeypatch.setattr(app_module.ha_client, "get_overkiz_heating",
+                        lambda cfg, eids: {"climate.serenis": {"rate": 80.0, "power_w": 1500.0, "program": None}})
+    with app_module.app.test_request_context():
+        d = app_module.api_radiateurs_status().get_json()
+    got = {e["entity_id"]: (e["state"], e["on"], e["known"], e["managed_off"]) for e in d["entities"]}
+    assert got == {"climate.calissia": ("auto", False, True, False),
+                   "climate.serenis": ("heat", True, True, False),
+                   "switch.combles": ("off", False, True, True)}

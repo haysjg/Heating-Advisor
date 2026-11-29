@@ -16,17 +16,19 @@ function _deviceRows(key) {
   return document.querySelectorAll(`.device[data-device="${CSS.escape(key)}"]`);
 }
 
-// Affiche l'état réel d'un appareil : interrupteur, libellé, teinte
-function setDeviceState(key, state) {
+// Affiche l'état réel d'un appareil : interrupteur, libellé, teinte.
+// opts (radiateurs) : on = alimenté, label = libellé détaillé, manual = mode manuel (programmation ignorée)
+function setDeviceState(key, state, opts = {}) {
   const known = state != null && !['unknown', 'unavailable'].includes(state);
-  const isOn = state === 'heat' || state === 'on';
+  const isOn = opts.on ?? (state === 'heat' || state === 'on');
   _deviceRows(key).forEach(row => {
     row.classList.toggle('is-on', isOn);
     row.classList.toggle('is-unknown', !known);
+    row.classList.toggle('is-manual', !!opts.manual);
     row.querySelector('.device-switch').setAttribute('aria-checked', String(isOn));
     if (!row.classList.contains('is-busy')) {
       const e = row.classList.contains('device-clim') ? 'e' : '';
-      row.querySelector('.device-state').textContent = !known ? 'Indisponible' : (isOn ? 'Allumé' : 'Éteint') + e;
+      row.querySelector('.device-state').textContent = !known ? 'Indisponible' : opts.label || (isOn ? 'Allumé' : 'Éteint') + e;
     }
   });
   updateAmbiance();
@@ -119,15 +121,27 @@ async function updateClimStatus() {
   }
 }
 
-function renderRadiateurStatus(entityId, state) {
-  setDeviceState(entityId, state);
+// Radiateur : interrupteur allumé s'il est alimenté (Programmation, Manuel, prise allumée), même thermostat
+// satisfait ; libellé = mode (Atlantic : auto = Programmation, heat = Manuel) et chauffe réelle si connue.
+// r : {state, on (en chauffe), known (chauffe connue), managed_off (coupé par la règle jour rouge)}
+function radiateurLabel(r) {
+  if (r.state === 'off') return r.managed_off ? 'Coupé · jour rouge' : 'Éteint';
+  const heating = r.known ? (r.on ? ' · chauffe' : ' · au repos') : '';
+  const mode = { auto: 'Programmation', heat: 'Manuel' }[r.state];
+  return mode ? mode + heating : 'Allumé';
+}
+
+function renderRadiateurStatus(entityId, r) {
+  const known = r.state != null && !['unknown', 'unavailable'].includes(r.state);
+  setDeviceState(entityId, r.state, { on: known && r.state !== 'off', label: radiateurLabel(r),
+                                      manual: r.state === 'heat' });
 }
 
 async function updateRadiateurStatus(entityId) {
   try {
     const response = await fetch('/api/radiateurs/status');
     const entity = (await response.json()).entities.find(e => e.entity_id === entityId);
-    if (entity) renderRadiateurStatus(entityId, entity.state);
+    if (entity) renderRadiateurStatus(entityId, entity);
   } catch (e) {
     console.warn('Erreur mise à jour état radiateur:', e);
   }
@@ -780,7 +794,7 @@ document.addEventListener('DOMContentLoaded', () => {
 function updateControlPanel(data) {
   if (data.poele_state != null) renderPoeleStatus(data.poele_state);
   if (data.clim_state != null) renderClimStatus(data.clim_state);
-  (data.radiateurs || []).forEach(r => renderRadiateurStatus(r.entity_id, r.state));
+  (data.radiateurs || []).forEach(r => renderRadiateurStatus(r.entity_id, r));
 }
 
 function showToast(message, type = 'info') {

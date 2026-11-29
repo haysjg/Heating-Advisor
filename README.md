@@ -247,6 +247,8 @@ Le job radiateurs (toutes les 50 min, plus un passage à heure exacte à `HP_STA
 
 **Horaire de reprise** (`resume_at`, par radiateur dans `/config`) : vide = « au jour bleu ou blanc », le radiateur reste éteint jusqu'au premier jour Tempo non rouge (6h), nuits comprises ; « HH:MM » = rallumé à cette heure (le soir même, ou la nuit suivante si avant 6h), puis éteint de nouveau à 6h si le jour suivant est encore rouge. Un jour bleu ou blanc rallume toujours, même avant l'horaire (appli arrêtée la nuit). Pas d'extinction en heures creuses : un rallumage manuel la nuit est respecté. Couleur inconnue : pas d'extinction, seuls les horaires de reprise s'appliquent. Logique pure : `radiateurs.plan_red_day`.
 
+**Panneau Contrôles** : l'interrupteur d'un radiateur est allumé quand il est alimenté (Atlantic en `auto` = Programmation ou `heat` = Manuel, prise `on`), même thermostat satisfait ; son libellé donne le mode et la chauffe réelle (`/api/radiateurs/status` et `/api/dashboard/refresh` : `state`, `on`, `known`, `managed_off`) : « Programmation · chauffe / au repos », « Manuel · chauffe » (en jaune : la programmation ne s'applique pas), « Coupé · jour rouge », « Éteint ».
+
 Les radiateurs de `RADIATEURS_TEMPO_ROUGE.weekend_restricted_entities` (par défaut le radiateur des combles) ne sont **jamais rallumés automatiquement le week-end** : le rallumage est reporté au lundi. L'interrupteur « Auto le week-end » de leur commande sur le dashboard lève cette restriction (réglage permanent, `data/radiateurs_weekend.json`). Les interrupteurs du panneau Contrôles restent toujours utilisables.
 
 | Fonction | Description |

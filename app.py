@@ -1461,14 +1461,17 @@ def api_radiateurs_status():
     managed_off = _load_managed_off()
     entities_state = []
     if cfg.get("enabled") and config.HOME_ASSISTANT.get("enabled"):
+        heating = _overkiz_heating(_radiator_entities())
         for e in cfg.get("entities", []):
             entity_id = e["entity_id"] if isinstance(e, dict) else e
             enabled = e.get("enabled", True) if isinstance(e, dict) else True
-            state = ha_client.get_entity_state(config.HOME_ASSISTANT, entity_id)
+            state = _radiator_ha_state(entity_id, heating.get(entity_id))
             entities_state.append({
                 "entity_id": entity_id,
                 "enabled": enabled,
                 "state": state.get("state") if state else "unavailable",
+                "on": radiateurs_module.is_heating(state),
+                "known": radiateurs_module.heating_known(state),
                 "managed_off": entity_id in managed_off,
             })
     return jsonify({
