@@ -48,6 +48,7 @@ _PDL_RE = re.compile(r"\d{14}")
 _INTERVAL_RE = re.compile(r"PT(\d+)M")
 # Quota de la passerelle Enedis : "nextAccessTime":"2026-Nov-14 10:00:00+0000 UTC"
 _NEXT_ACCESS_RE = re.compile(r"nextAccessTime\W+(\d{4})-([A-Za-z]{3})-(\d{1,2}) (\d{1,2}):(\d{2}):(\d{2})")
+_HTML_RE = re.compile(r"\s*<(!doctype|html)", re.IGNORECASE)
 _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 
 
@@ -86,6 +87,9 @@ def _error_message(payload) -> str:
         for key in ("detail", "error", "message", "description"):
             if payload.get(key):
                 value = payload[key]
+                if isinstance(value, str) and _HTML_RE.match(value):
+                    # Page d'erreur du serveur Enedis relayée telle quelle par la passerelle
+                    return "page d'erreur Enedis (panne en amont de MyElectricalData)"
                 return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
     return "réponse inattendue de MyElectricalData"
 

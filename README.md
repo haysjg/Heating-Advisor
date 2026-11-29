@@ -667,6 +667,7 @@ le numéro PDL (14 chiffres ; espaces, tirets et points tolérés) et la clé d'
 - Erreur serveur (HTTP 5xx, ex. 500 « Technical error. Please try later. » d'Enedis) : même relance unique, 1 h
   après l'erreur, au plus 3 fois par jour (`server_retries` dans l'état) ; au-delà, le passage du lendemain rattrape.
 - État dans `data/linky_state.json` (dernier passage, dernière erreur, heure de reprise après un 429 ou un 5xx, appels du jour, relances 5xx du jour, historique terminé).
+- Une page d'erreur HTML du serveur Enedis relayée par la passerelle (panne en amont, ex. 404 Tomcat depuis le 25/11/2026) est affichée « page d'erreur Enedis (panne en amont de MyElectricalData) » ; la synchro du lendemain rattrape les jours manquants.
 
 **Calcul** (`/api/electricity/tariff-comparison`, carte « Tempo ou une autre option ? » en haut de `/electricity`) :
 - Carte : verdict, coût total des trois options, **courbe des économies de Tempo mois par mois** (écart avec

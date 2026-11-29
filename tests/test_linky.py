@@ -404,3 +404,21 @@ def test_http_500_retried_one_hour_later(monkeypatch):
     assert exc.value.status == 500 and exc.value.retryable
     assert before + linky.SERVER_ERROR_PAUSE <= exc.value.retry_at <= datetime.now() + linky.SERVER_ERROR_PAUSE
     assert str(exc.value) == "HTTP 500 : Technical error. Please try later."
+
+
+def test_enedis_html_error_page_summarized(monkeypatch):
+    import io
+    import urllib.error
+
+    page = "<!doctype html><html lang=\\\"en\\\"><head><title>HTTP Status 404 – Not Found</title></head></html>"
+
+    def fake_urlopen(req, timeout):
+        body = io.BytesIO(('{"detail": "' + page + '"}').encode())
+        raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, body)
+
+    monkeypatch.setattr(linky, "decrypt_password", lambda v: v)
+    monkeypatch.setattr(linky.urllib.request, "urlopen", fake_urlopen)
+    with pytest.raises(linky.LinkyError) as exc:
+        linky.fetch_load_curve(CFG, date(2026, 11, 26), date(2026, 11, 29))
+    assert exc.value.status == 404 and not exc.value.retryable
+    assert str(exc.value) == "HTTP 404 : page d'erreur Enedis (panne en amont de MyElectricalData)"
