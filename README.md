@@ -378,6 +378,8 @@ Le thermostat automatique pilote le poêle selon la température intérieure mes
    - NON + poêle ON  + allumé ≥ grace_minutes → extinction fin de plage + notification push
 ```
 
+Un poêle ou une clim allumé hors de l'appli (ou pendant que le thermostat est désactivé) est adopté avec son heure d'allumage réelle (`last_changed` HA) : réactiver le thermostat hors plage éteint au cycle suivant un poêle qui tourne depuis plus de `grace_minutes`.
+
 ### Paramètres clés
 
 | Paramètre | Rôle |

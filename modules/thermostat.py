@@ -86,13 +86,14 @@ def _update_user_state(**changes) -> None:
         jsonstore.save(STATE_FILE, {**_load_state(), **changes})
 
 
-def _update_system_timestamp(state: dict, system: str, event_type: str) -> None:
+def _update_system_timestamp(state: dict, system: str, event_type: str, at: datetime | None = None) -> None:
     """Met à jour le timestamp d'un système (poêle/clim) pour un événement (on/off).
 
     Args:
         state: État du thermostat
         system: "poele" ou "clim"
         event_type: "on" ou "off"
+        at: instant de l'événement (heure locale), maintenant par défaut
     """
     if "system_history" not in state:
         state["system_history"] = {
@@ -103,7 +104,7 @@ def _update_system_timestamp(state: dict, system: str, event_type: str) -> None:
     if system not in ("poele", "clim"):
         return
 
-    timestamp = datetime.now().isoformat()
+    timestamp = (at or datetime.now()).isoformat()
     field = f"last_turned_{event_type}"
 
     # Mettre à jour system_history
@@ -114,6 +115,18 @@ def _update_system_timestamp(state: dict, system: str, event_type: str) -> None:
 
     # Maintenir les champs legacy pour rétrocompatibilité
     state[field] = timestamp
+
+
+def _ha_changed_at(entity_state: dict | None) -> datetime | None:
+    """Heure locale du dernier changement d'état d'une entité HA (last_changed), jamais dans le futur."""
+    raw = (entity_state or {}).get("last_changed")
+    if not raw:
+        return None
+    try:
+        changed = datetime.fromisoformat(raw).astimezone().replace(tzinfo=None)
+    except (TypeError, ValueError):
+        return None
+    return min(changed, datetime.now())
 
 
 def _get_system_timestamp(state: dict, system: str, event_type: str) -> str | None:
@@ -731,7 +744,8 @@ def check_and_apply(ha_cfg: dict, thermostat_cfg: dict, recommendation: str, ema
             else:
                 logger.info("Thermostat : poêle allumé manuellement, synchronisation état → on")
             state = {**state, "state": "on", "active_system": "poele", "suspended_until": None}
-            _update_system_timestamp(state, "poele", "on")
+            # Allumé hors appli (ex. thermostat désactivé) : la durée de marche part de l'allumage réel
+            _update_system_timestamp(state, "poele", "on", _ha_changed_at(ha_state))
             _save_state(state)
             current = "on"
             active_system = "poele"
@@ -742,7 +756,7 @@ def check_and_apply(ha_cfg: dict, thermostat_cfg: dict, recommendation: str, ema
             else:
                 logger.info("Thermostat : clim allumée manuellement, synchronisation état → on")
             state = {**state, "state": "on", "active_system": "clim", "suspended_until": None}
-            _update_system_timestamp(state, "clim", "on")
+            _update_system_timestamp(state, "clim", "on", _ha_changed_at(clim_state))
             _save_state(state)
             current = "on"
             active_system = "clim"

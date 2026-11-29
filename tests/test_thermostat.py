@@ -371,6 +371,32 @@ class TestCheckAndApply:
                 break
         assert found_sync, "State should have been synced to 'on'"
 
+    @freeze_time("2025-01-06 22:31:00")  # lundi, hors plage (fin 22:00)
+    @patch("modules.thermostat.is_on_vacation", return_value=False)
+    @patch("modules.thermostat._load_state")
+    @patch("modules.thermostat._save_state")
+    @patch("modules.homeassistant.get_indoor_climate", return_value={"temperature": 20.0, "humidity": 50.0})
+    @patch("modules.homeassistant.get_state",
+           return_value={"state": "heat", "last_changed": "2025-01-06T11:23:21.000000+00:00"})
+    @patch("modules.homeassistant.turn_off", return_value=True)
+    @patch("modules.ntfy_push.send")
+    def test_manual_on_adopted_keeps_real_on_time(self, mock_ntfy, mock_ha_off, mock_ha_state, mock_indoor,
+                                                  mock_save, mock_load, _mock_vac,
+                                                  base_ha_cfg, base_thermostat_cfg):
+        # Poêle allumé à la main à midi, thermostat réactivé hors plage : la grâce de fin de plage
+        # part de l'allumage réel (HA last_changed), le poêle s'éteint tout de suite
+        mock_load.return_value = self._make_state(state="off")
+        check_and_apply(base_ha_cfg, base_thermostat_cfg, "poele")
+        mock_ha_off.assert_called_once()
+
+    def test_ha_changed_at(self):
+        from modules.thermostat import _ha_changed_at
+        assert _ha_changed_at(None) is None
+        assert _ha_changed_at({"state": "heat"}) is None
+        assert _ha_changed_at({"last_changed": "n/a"}) is None
+        with freeze_time("2025-01-06 10:00:00"):
+            assert _ha_changed_at({"last_changed": "2030-01-01T00:00:00+00:00"}) == datetime(2025, 1, 6, 10, 0)
+
     @freeze_time("2025-01-06 10:00:00")  # lundi
     @patch("modules.thermostat.is_on_vacation", return_value=False)
     @patch("modules.thermostat._load_state")
