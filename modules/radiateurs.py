@@ -99,11 +99,29 @@ def plan_red_day(now: datetime, color: str, radiators: dict, managed: list,
 _ENERGY_UNITS = {"Wh": 0.001, "kWh": 1.0, "MWh": 1000.0}
 
 
+def lacks_heating_action(entity_id: str, ha_state: dict | None) -> bool:
+    """Climate allumé qui ne publie pas `hvac_action` (sèche-serviettes Atlantic Serenis via Overkiz) :
+    son taux de chauffe est à lire ailleurs (`homeassistant.get_overkiz_working_rate`)."""
+    return (entity_id.startswith("climate.") and bool(ha_state)
+            and ha_state.get("state") not in ("off", "unavailable", "unknown")
+            and (ha_state.get("attributes") or {}).get("hvac_action") is None)
+
+
+def with_working_rate(ha_state: dict, rate: int | None) -> dict:
+    """État HA complété par le taux de chauffe Overkiz (0–100 %) : `hvac_action` « heating » s'il est
+    positif, « idle » sinon. Taux inconnu : état inchangé."""
+    if rate is None:
+        return ha_state
+    attributes = {**(ha_state.get("attributes") or {}),
+                  "hvac_action": "heating" if rate > 0 else "idle", "working_rate": rate}
+    return {**ha_state, "attributes": attributes}
+
+
 def is_heating(ha_state: dict | None) -> bool:
     """Le radiateur chauffe-t-il ? `hvac_action` quand l'entité le fournit (thermostat intégré :
     « heating » seulement quand la résistance chauffe), sinon l'état de la prise (on).
-    Un climate allumé sans `hvac_action` (sèche-serviettes Overkiz) n'est pas compté en chauffe :
-    son mode (auto / heat) ne dit pas si la résistance chauffe — voir `heating_known`."""
+    Un climate allumé sans `hvac_action` ni taux de chauffe Overkiz (`with_working_rate`) n'est pas compté
+    en chauffe : son mode (auto / heat) ne dit pas si la résistance chauffe — voir `heating_known`."""
     if not ha_state:
         return False
     action = (ha_state.get("attributes") or {}).get("hvac_action")

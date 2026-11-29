@@ -88,8 +88,12 @@ tuyaux des appareils en chauffe ; les appareils à l'arrêt s'estompent, ceux ab
   chauffe à leur puissance (kW, réglable par radiateur dans `/config`, `RADIATEURS_TEMPO_ROUGE.default_power_kw`
   = 2 kW sinon), au tarif Tempo du moment. « En chauffe » (`radiateurs.is_heating`) : `hvac_action == "heating"`
   quand l'entité le fournit (thermostat intégré, ex. Atlantic via Overkiz), sinon état `on` (prise). Un climate
-  allumé sans `hvac_action` (sèche-serviettes Atlantic Serenis via Overkiz, toujours en `auto`) est affiché
-  « état inconnu » (`radiateurs.heating_known`) et compté hors chauffe ; sa consommation vient de son compteur.
+  allumé sans `hvac_action` (sèche-serviettes Atlantic Serenis via Overkiz) : HA ne publie pas son état de chauffe,
+  l'appli lit son taux de chauffe Overkiz (`io:CurrentWorkingRateState`, 0–100 %) dans les diagnostics HA
+  (`/api/diagnostics/config_entry/<entrée>/device/<appareil>`, jeton d'un compte **admin** requis, appel au cloud
+  Overkiz, au plus toutes les 9 min : `homeassistant.get_overkiz_working_rate`) ; taux > 0 = en chauffe
+  (`radiateurs.with_working_rate`). Diagnostics indisponibles : « état inconnu » (`radiateurs.heating_known`),
+  compté hors chauffe. Sa consommation vient toujours de son compteur.
 - Coût du jour : poêle et clim calculés comme l'agrégation mensuelle ; radiateurs depuis `radiator_daily`
   (minutes de chauffe, kWh et coût par jour et par radiateur, alimentée toutes les 10 min avec l'historique).
   Radiateur avec **compteur d'énergie** HA (`energy_entity_id`, `sensor.*` en Wh/kWh/MWh) : kWh réels = écart avec

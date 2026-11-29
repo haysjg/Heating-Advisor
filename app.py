@@ -566,6 +566,16 @@ def _radiator_entities() -> list:
     return result
 
 
+def _radiator_ha_state(entity_id: str) -> dict | None:
+    """État HA d'un radiateur. Un climate allumé sans `hvac_action` (sèche-serviettes Atlantic Serenis)
+    reçoit celle déduite de son taux de chauffe Overkiz, lu dans les diagnostics HA."""
+    ha_state = ha_client.get_entity_state(config.HOME_ASSISTANT, entity_id)
+    if radiateurs_module.lacks_heating_action(entity_id, ha_state):
+        rate = ha_client.get_overkiz_working_rate(config.HOME_ASSISTANT, entity_id)
+        ha_state = radiateurs_module.with_working_rate(ha_state, rate)
+    return ha_state
+
+
 def _radiateurs_info() -> list:
     """État de chaque radiateur pour l'accueil : état HA, chauffe en cours, consommation du jour.
 
@@ -580,7 +590,7 @@ def _radiateurs_info() -> list:
     ha_on = config.HOME_ASSISTANT.get("enabled")
     info = []
     for e in entities:
-        ha_state = ha_client.get_entity_state(config.HOME_ASSISTANT, e["entity_id"]) if ha_on else None
+        ha_state = _radiator_ha_state(e["entity_id"]) if ha_on else None
         conso = today.get(e["entity_id"], {})
         info.append({
             **e,
@@ -603,7 +613,7 @@ def _radiator_states() -> list:
         return []
     states = []
     for e in _radiator_entities():
-        ha_state = ha_client.get_entity_state(config.HOME_ASSISTANT, e["entity_id"])
+        ha_state = _radiator_ha_state(e["entity_id"])
         meter = None
         if e["energy_entity_id"]:
             meter = radiateurs_module.meter_kwh(ha_client.get_entity_state(config.HOME_ASSISTANT, e["energy_entity_id"]))

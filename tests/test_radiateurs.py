@@ -65,6 +65,31 @@ class TestIsHeating:
         assert not radiateurs.is_heating({"state": "heat"})
 
 
+class TestWorkingRate:
+    """Sèche-serviettes Overkiz : chauffe déduite du taux `io:CurrentWorkingRateState`."""
+    SERENIS = {"entity_id": "climate.serenis", "state": "auto", "attributes": {"preset_mode": "prog"}}
+
+    def test_lacks_heating_action(self):
+        assert radiateurs.lacks_heating_action("climate.serenis", self.SERENIS)
+        assert not radiateurs.lacks_heating_action("climate.calissia", {"state": "auto", "attributes": {"hvac_action": "idle"}})
+        assert not radiateurs.lacks_heating_action("climate.serenis", {"state": "off"})
+        assert not radiateurs.lacks_heating_action("climate.serenis", {"state": "unavailable"})
+        assert not radiateurs.lacks_heating_action("climate.serenis", None)
+        assert not radiateurs.lacks_heating_action("switch.prise", {"state": "on"})
+
+    def test_rate_gives_heating_action(self):
+        heating = radiateurs.with_working_rate(self.SERENIS, 39)
+        assert radiateurs.is_heating(heating) and radiateurs.heating_known(heating)
+        assert heating["attributes"] == {"preset_mode": "prog", "hvac_action": "heating", "working_rate": 39}
+        idle = radiateurs.with_working_rate(self.SERENIS, 0)
+        assert not radiateurs.is_heating(idle) and radiateurs.heating_known(idle)
+        assert "hvac_action" not in self.SERENIS["attributes"]
+
+    def test_unknown_rate_keeps_state(self):
+        assert radiateurs.with_working_rate(self.SERENIS, None) is self.SERENIS
+        assert not radiateurs.heating_known(radiateurs.with_working_rate(self.SERENIS, None))
+
+
 class TestHeatingKnown:
     def test_known(self):
         assert radiateurs.heating_known({"state": "auto", "attributes": {"hvac_action": "idle"}})
