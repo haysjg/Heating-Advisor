@@ -452,34 +452,42 @@ def turn_off_entity(cfg: dict, entity_id: str) -> bool:
         return False
 
 
-def _resume_hvac_mode(cfg: dict, entity_id: str) -> str | None:
-    """Mode de rallumage d'un climate : « auto » (programmation interne, Atlantic via Overkiz) s'il le propose.
-    `climate.turn_on` le mettrait en « heat », le mode manuel qui chauffe en continu à la consigne."""
+def _resume_service(cfg: dict, entity_id: str) -> tuple[str, dict] | None:
+    """Service de rallumage d'un climate en programmation interne (Atlantic via Overkiz), None sinon.
+    `climate.turn_on` de HA le mettrait en « heat », le mode Manuel qui chauffe en continu à la consigne.
+    Radiateur : mode « auto » = Programmation. Sèche-serviettes (preset « prog », sans presets Confort/Eco) :
+    « auto » y est le mode intelligent (apprentissage), la Programmation est le preset « prog »."""
     if not entity_id.startswith("climate."):
         return None
     try:
-        modes = (_get_entity(cfg, entity_id).get("attributes") or {}).get("hvac_modes") or []
+        attributes = _get_entity(cfg, entity_id).get("attributes") or {}
     except Exception:
         return None
-    return "auto" if "auto" in modes else None
+    presets = attributes.get("preset_modes") or []
+    if "prog" in presets and "comfort" not in presets:
+        return "set_preset_mode", {"preset_mode": "prog"}
+    if "auto" in (attributes.get("hvac_modes") or []):
+        return "set_hvac_mode", {"hvac_mode": "auto"}
+    return None
 
 
 def turn_on_entity(cfg: dict, entity_id: str) -> bool:
-    """Allume une entité HA (climate, switch, etc.). Un climate qui propose le mode « auto » y est remis
-    (programmation), sinon `turn_on`."""
+    """Allume une entité HA (climate, switch, etc.). Un climate Atlantic est remis en Programmation
+    (`_resume_service`), sinon `turn_on`."""
     if not cfg.get("enabled") or not cfg.get("url") or not cfg.get("token"):
         return False
     domain = entity_id.split(".")[0]
     try:
-        hvac_mode = _resume_hvac_mode(cfg, entity_id)
-        if hvac_mode:
+        resume = _resume_service(cfg, entity_id)
+        if resume:
+            service, data = resume
             _request(
-                f"{cfg['url'].rstrip('/')}/api/services/climate/set_hvac_mode",
+                f"{cfg['url'].rstrip('/')}/api/services/climate/{service}",
                 cfg["token"],
                 method="POST",
-                body={"entity_id": entity_id, "hvac_mode": hvac_mode},
+                body={"entity_id": entity_id, **data},
             )
-            logger.info("HA : %s allumé en mode %s", entity_id, hvac_mode)
+            logger.info("HA : %s allumé en programmation (%s)", entity_id, service)
             return True
         _request(
             f"{cfg['url'].rstrip('/')}/api/services/{domain}/turn_on",

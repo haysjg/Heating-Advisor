@@ -86,6 +86,22 @@ class TestTurnOnEntity:
         assert self._posts(session) == [("http://ha.local:8123/api/services/climate/set_hvac_mode",
                                          {"entity_id": "climate.radiateur", "hvac_mode": "auto"})]
 
+    def test_calissia_presets_keep_hvac_auto(self, session):
+        """Radiateur Atlantic : presets Confort/Eco (créneau en cours) et « prog » — « auto » = Programmation."""
+        self._states(session, {"hvac_modes": ["heat", "off", "auto"],
+                               "preset_modes": ["none", "frost_protection", "eco", "comfort", "auto", "prog"]})
+        assert ha.turn_on_entity(CFG, "climate.radiateur") is True
+        assert self._posts(session) == [("http://ha.local:8123/api/services/climate/set_hvac_mode",
+                                         {"entity_id": "climate.radiateur", "hvac_mode": "auto"})]
+
+    def test_towel_dryer_resumes_prog_preset(self, session):
+        """Sèche-serviettes Serenis : « auto » = mode intelligent, la Programmation est le preset « prog »."""
+        self._states(session, {"hvac_modes": ["heat", "auto", "off"],
+                               "preset_modes": ["none", "prog", "boost", "drying"]})
+        assert ha.turn_on_entity(CFG, "climate.radiateur") is True
+        assert self._posts(session) == [("http://ha.local:8123/api/services/climate/set_preset_mode",
+                                         {"entity_id": "climate.radiateur", "preset_mode": "prog"})]
+
     def test_climate_without_auto_uses_turn_on(self, session):
         self._states(session, {"hvac_modes": ["off", "heat"]})
         assert ha.turn_on_entity(CFG, "climate.radiateur") is True
