@@ -291,6 +291,7 @@
           <svg x="309" y="{{ dy - 11 }}" width="22" height="22" class="flow-ic" style="color:{{ d.color }}"><use href="/static/icons.svg#{{ d.glyph }}"/></svg>
           <text class="flow-name" x="354" y="{{ dy - 3 }}">{{ d.name }}{% if d.key == 'radi-all' %}<tspan class="flow-chevron" dx="6">▾</tspan>{% endif %}</text>
           <text class="flow-sub" x="354" y="{{ dy + 12 }}" data-text="{{ d.key }}"></text>
+          {% if d.glyph == 'heater' %}<text class="flow-sub flow-today-eur" x="354" y="{{ dy + 26 }}" data-text="{{ d.key }}-eur"></text>{% endif %}
         </g>
         {% endfor %}
         <circle class="flow-glow" cx="560" cy="{{ _hy }}" r="70" fill="url(#flow-house-glow)"/>
@@ -346,6 +347,7 @@
           <text class="flow-name" x="{{ cx }}" y="{{ _mdy + 38 }}" text-anchor="middle">{{ d.name }}{% if d.key == 'radi-all' %}<tspan class="flow-chevron" dx="4">▾</tspan>{% endif %}</text>
           <text class="flow-sub" x="{{ cx }}" y="{{ _mdy + 53 }}" text-anchor="middle" data-line="{{ d.key }}-a"></text>
           <text class="flow-sub" x="{{ cx }}" y="{{ _mdy + 67 }}" text-anchor="middle" data-line="{{ d.key }}-b"></text>
+          {% if d.glyph == 'heater' %}<text class="flow-sub flow-today-eur" x="{{ cx }}" y="{{ _mdy + 81 }}" text-anchor="middle" data-text="{{ d.key }}-eur"></text>{% endif %}
         </g>
         {% endfor %}
         <circle class="flow-glow" cx="180" cy="{{ _mhy + 8 }}" r="80" fill="url(#flow-house-glow)"/>

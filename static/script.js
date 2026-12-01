@@ -228,16 +228,23 @@ function renderHeatingFlow(f) {
     : rad.on ? ['en chauffe', perHour(rad.cost_per_hour)]
     : rad.cut ? ['coupé', 'jour rouge']
     : [rad.off ? 'éteint' : 'au repos', rad.today_kwh ? kwh(rad.today_kwh) : ''];
+  // Dépense du jour de chaque radiateur, « ~ » quand elle est estimée (pas de compteur)
+  const radEur = (v, estimated) => `${estimated ? '~' : ''}${flowEur(v)} auj.`;
   if (r.grouped) {
     // Trop de radiateurs pour un nœud chacun : un nœud commun, qui déplie le détail sous le schéma
     const todayKwh = radiators.reduce((sum, rad) => sum + (rad.today_kwh || 0), 0);
     devices['radi-all'] = { on: r.on > 0, lines: r.on > 0
       ? [`${r.on}/${r.count} en chauffe`, perHour(r.cost_per_hour)]
       : (r.cut ? ['coupés', 'jour rouge'] : ['au repos', todayKwh ? kwh(todayKwh) : '']) };
-    renderRadiatorPanel(card, radiators, radLines);
+    setText('radi-all-eur', radEur(radiators.reduce((sum, rad) => sum + (rad.today_cost || 0), 0),
+      radiators.some(rad => !rad.metered)));
+    renderRadiatorPanel(card, radiators, radLines, radEur);
     setText('radi-summary', `${r.on}/${r.count} en chauffe`);
   } else {
-    radiators.forEach((rad, i) => { devices['radi-' + i] = { on: rad.on, lines: radLines(rad) }; });
+    radiators.forEach((rad, i) => {
+      devices['radi-' + i] = { on: rad.on, lines: radLines(rad) };
+      setText(`radi-${i}-eur`, radEur(rad.today_cost || 0, !rad.metered));
+    });
   }
   const anyElec = c.on || radiators.some(rad => rad.on);
   const anyOn = Object.values(devices).some(d => d.on);
@@ -427,7 +434,7 @@ function initFlowTips(card) {
 }
 
 // Détail des radiateurs regroupés : une pastille par radiateur (icône, nom, état), en chauffe en couleur
-function renderRadiatorPanel(card, radiators, radLines) {
+function renderRadiatorPanel(card, radiators, radLines, radEur) {
   const list = card.querySelector('#flow-radi-list');
   if (!list) return;
   // Barre : kWh du jour rapportés au plus gros consommateur
@@ -439,7 +446,7 @@ function renderRadiatorPanel(card, radiators, radLines) {
     return `<li class="flow-radi-item${rad.on ? ' is-on' : ''}${prog}" style="--i:${i}">
       <span class="flow-radi-ic">${icon('heater')}</span>
       <span class="flow-radi-txt"><strong title="${escapeHtml(rad.name)}">${escapeHtml(rad.name)}</strong>
-        <small>${escapeHtml([a, b].filter(Boolean).join(' · '))}</small>
+        <small>${escapeHtml([a, b, radEur(rad.today_cost || 0, !rad.metered)].filter(Boolean).join(' · '))}</small>
         ${maxKwh ? `<span class="flow-radi-bar" title="${share} % du plus gros consommateur aujourd'hui"><i style="width:${share}%"></i></span>` : ''}</span>
     </li>`;
   }).join('');

@@ -2171,6 +2171,8 @@ html[data-stove="on"] #recommendation .embers { display: block; }
 .flow-lbl { font: 600 12px 'Inter', system-ui, sans-serif; fill: var(--text); }
 .flow-sub { font: 500 11px 'Inter', system-ui, sans-serif; fill: var(--text-sub);
             paint-order: stroke; stroke: var(--bg2); stroke-width: 5px; stroke-linejoin: round; }
+/* Dépense du jour d'un radiateur, sous son état */
+.flow-today-eur { fill: color-mix(in oklab, #f472b6 70%, var(--text-sub)); font-variant-numeric: tabular-nums; }
 .flow-name { font: 600 12px 'Inter', system-ui, sans-serif; fill: var(--text);
              paint-order: stroke; stroke: var(--bg2); stroke-width: 5px; stroke-linejoin: round; }
 .flow-big { font: 800 22px 'Manrope', 'Inter', system-ui, sans-serif; fill: var(--text); font-variant-numeric: tabular-nums; }
