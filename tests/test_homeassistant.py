@@ -192,6 +192,28 @@ class TestOverkizHeating:
         assert ha.get_overkiz_heating(CFG, ["climate.serenis"]) == {}
         assert session.get.call_count == 1
 
+    def test_failures_back_off(self, session, monkeypatch):
+        # Cloud Overkiz saturé : délai doublé à chaque échec, plafonné ; un succès revient au rythme normal
+        now = [ha.time.monotonic()]
+        monkeypatch.setattr(ha.time, "monotonic", lambda: now[0])
+        session.get.side_effect = ha.requests.HTTPError("500 Server Error")
+        ttl = ha.WORKING_RATE_TTL_SECONDS
+        expected = [ttl, 2 * ttl, 4 * ttl]
+        for delay in expected:
+            ha.get_overkiz_heating(CFG, ["climate.serenis"])
+            now[0] += delay - 1
+            ha.get_overkiz_heating(CFG, ["climate.serenis"])  # encore en attente
+            now[0] += 1
+        assert session.get.call_count == 3
+        ha._overkiz_setups["entry1"] = (now[0], None, ha.WORKING_RATE_BACKOFF_MAX_SECONDS)
+        now[0] += ha.WORKING_RATE_BACKOFF_MAX_SECONDS
+        ha.get_overkiz_heating(CFG, ["climate.serenis"])
+        assert ha._overkiz_setups["entry1"][2] == ha.WORKING_RATE_BACKOFF_MAX_SECONDS
+        session.get.side_effect = None
+        now[0] += ha.WORKING_RATE_BACKOFF_MAX_SECONDS
+        assert ha.get_overkiz_heating(CFG, ["climate.serenis"])["climate.serenis"]["rate"] == 39.0
+        assert ha._overkiz_setups["entry1"][2] == ttl
+
     def test_template_failure_retried_later(self, session):
         session.post.side_effect = ha.requests.ConnectionError("down")
         assert ha.get_overkiz_heating(CFG, ["climate.serenis"]) == {}

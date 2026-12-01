@@ -310,9 +310,12 @@ def find_energy_sensor(cfg: dict, entity_id: str) -> list:
 
 # Chauffe des appareils Overkiz : diagnostics lus au plus une fois par relevé de l'historique (10 min)
 WORKING_RATE_TTL_SECONDS = 9 * 60
+# Échecs répétés (le cloud Overkiz répond « Too many requests » et HA renvoie 500) : délai doublé à chaque échec
+# jusqu'à ce plafond ; réessayer toutes les 10 min entretient le blocage
+WORKING_RATE_BACKOFF_MAX_SECONDS = 4 * 3600
 _overkiz_lock = threading.Lock()
 _overkiz_devices = {}  # entity_id -> (config_entry_id, device_id, clé d'appareil) ou None (pas Overkiz)
-_overkiz_setups = {}   # config_entry_id -> (instant, {clé d'appareil: {"rate", "power_w"}} ou None)
+_overkiz_setups = {}   # config_entry_id -> (instant, {clé d'appareil: {"rate", "power_w"}} ou None, délai avant relecture)
 
 
 def _overkiz_key(device_url: str) -> str:
@@ -391,7 +394,7 @@ def get_overkiz_heating(cfg: dict, entity_ids: list) -> dict:
     HA n'expose ni le taux ni la puissance (et pas `hvac_action` pour les sèche-serviettes) : on les lit dans
     les diagnostics d'un appareil (`/api/diagnostics`, qui interroge le cloud Overkiz et décrit toute la
     passerelle), un appel par passerelle au plus toutes les WORKING_RATE_TTL_SECONDS ; un échec est mémorisé
-    aussi longtemps. Entités d'une autre intégration ou absentes des diagnostics : omises.
+    aussi longtemps, puis deux fois plus à chaque nouvel échec (jusqu'à WORKING_RATE_BACKOFF_MAX_SECONDS). Entités d'une autre intégration ou absentes des diagnostics : omises.
     """
     if not cfg.get("enabled") or not cfg.get("url") or not cfg.get("token"):
         return {}
@@ -409,8 +412,8 @@ def get_overkiz_heating(cfg: dict, entity_ids: list) -> dict:
                 continue
             entry_id, device_id, key = device
             cached = _overkiz_setups.get(entry_id)
-            if not cached or time.monotonic() - cached[0] >= WORKING_RATE_TTL_SECONDS:
-                setup = None
+            if not cached or time.monotonic() - cached[0] >= cached[2]:
+                setup, delay = None, WORKING_RATE_TTL_SECONDS
                 try:
                     resp = _session.get(
                         f"{cfg['url'].rstrip('/')}/api/diagnostics/config_entry/{entry_id}/device/{device_id}",
@@ -420,8 +423,11 @@ def get_overkiz_heating(cfg: dict, entity_ids: list) -> dict:
                     resp.raise_for_status()
                     setup = _overkiz_setup_heating(resp.json())
                 except Exception as e:
-                    logger.error("HA : diagnostics Overkiz illisibles (%s) : %s", entity_id, e)
-                cached = _overkiz_setups[entry_id] = (time.monotonic(), setup)
+                    if cached and cached[1] is None:
+                        delay = min(cached[2] * 2, WORKING_RATE_BACKOFF_MAX_SECONDS)
+                    logger.error("HA : diagnostics Overkiz illisibles (%s), nouvel essai dans %d min : %s",
+                                 entity_id, delay // 60, e)
+                cached = _overkiz_setups[entry_id] = (time.monotonic(), setup, delay)
             if cached[1] and key in cached[1]:
                 result[entity_id] = cached[1][key]
     return result

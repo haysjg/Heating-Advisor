@@ -98,7 +98,10 @@ tuyaux des appareils en chauffe ; les appareils à l'arrêt s'estompent, ceux ab
   (`/api/diagnostics/config_entry/<entrée>/device/<appareil>`, jeton d'un compte **admin** requis) le taux de
   chauffe (`io:CurrentWorkingRateState`, 0–100 %) et la puissance nominale (`io:PowerState`, W) de chaque
   appareil. Un seul appel par passerelle (les diagnostics décrivent tous ses appareils), qui interroge le cloud
-  Overkiz, au plus toutes les 9 min ; un échec est mémorisé aussi longtemps. Appareil relié à l'entité par l'API
+  Overkiz, au plus toutes les 9 min ; un échec est mémorisé aussi longtemps, puis deux fois plus à chaque nouvel
+  échec, jusqu'à 4 h (`WORKING_RATE_BACKOFF_MAX_SECONDS`) : le cloud Overkiz limite ces lectures (« Too many requests »,
+  HA répond 500) et des essais toutes les 10 min entretiennent le blocage. Pendant ce temps, les sèche-serviettes
+  sont en « état inconnu ». Appareil relié à l'entité par l'API
   template (`config_entry_id`, `device_attr(…, 'identifiers')`), mémorisé. Puissance nominale de l'appareil
   prioritaire sur celle de `/config` (`radiateurs.overkiz_power`) ; `/config` signale une puissance saisie
   différente. Puissance appelée = taux × nominale : coût horaire en cours, et estimation entre deux sauts du
