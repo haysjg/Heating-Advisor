@@ -7,8 +7,9 @@ from modules.crypto import decrypt_password
 logger = logging.getLogger(__name__)
 
 
-def send(title: str, message: str, ntfy_cfg: dict) -> None:
-    """Envoie une notification push via Ntfy. Silencieux en cas d'erreur."""
+def send(title: str, message: str, ntfy_cfg: dict, priority: str | None = None) -> None:
+    """Envoie une notification push via Ntfy. Silencieux en cas d'erreur.
+    priority : priorité ntfy (« urgent », « high »…), celle par défaut du serveur sinon."""
     if not ntfy_cfg or not ntfy_cfg.get("enabled"):
         return
     url = ntfy_cfg.get("url", "").rstrip("/")
@@ -23,6 +24,7 @@ def send(title: str, message: str, ntfy_cfg: dict) -> None:
             headers={
                 "Title": title.encode("utf-8"),
                 **({"Authorization": f"Bearer {token}"} if token else {}),
+                **({"Priority": priority} if priority else {}),
             },
             method="POST",
         )

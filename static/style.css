@@ -865,6 +865,7 @@ main {
 .device.is-on .device-state { color: color-mix(in oklab, var(--dev) 80%, white); }
 .device.is-unknown .device-state { color: #64748b; font-style: italic; }
 .device.is-manual .device-state { color: var(--yellow); }
+.device.is-alert .device-state { color: var(--red); font-weight: 600; }
 
 /* Interrupteur : piste + pastille, teinté par l'appareil quand allumé */
 .device-switch {

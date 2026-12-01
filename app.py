@@ -36,6 +36,7 @@ import modules.history as history_module
 import modules.warmup as warmup_module
 import modules.radiateurs as radiateurs_module
 import modules.presence_watch as presence_watch
+import modules.radiator_mode_watch as radiator_mode_watch
 import modules.source_watch as source_watch
 import modules.pellet_refill as pellet_refill
 from modules.stock import compute_stock_stats
@@ -606,6 +607,7 @@ def _radiateurs_info() -> list:
             "controlled": bool(config.RADIATEURS_TEMPO_ROUGE.get("enabled") and e["enabled"]),
             "managed_off": e["entity_id"] in managed_off,
             "state": ha_state.get("state", "unknown") if ha_state else None,
+            "intelligent_auto": radiateurs_module.intelligent_auto(ha_state),
             "on": radiateurs_module.is_heating(ha_state),
             "known": radiateurs_module.heating_known(ha_state),
             "metered": bool(e["energy_entity_id"]),
@@ -1013,6 +1015,15 @@ _scheduler.add_job(
     "interval",
     minutes=30,
     id="presence_watch_job",
+    misfire_grace_time=300,
+)
+# Surveillance du mode des sèche-serviettes Serenis : mode Auto intelligent = alerte ntfy urgente
+_scheduler.add_job(
+    lambda: radiator_mode_watch.check(config.HOME_ASSISTANT, [e["entity_id"] for e in _radiator_entities()],
+                                      {e["entity_id"]: e["name"] for e in _radiator_entities()}, config.NTFY),
+    "interval",
+    minutes=10,
+    id="radiator_mode_watch_job",
     misfire_grace_time=300,
 )
 # Surveillance des sources de température mesurée + rappel abonnement Météo-France (alerte ntfy)
@@ -1473,6 +1484,7 @@ def api_radiateurs_status():
                 "on": radiateurs_module.is_heating(state),
                 "known": radiateurs_module.heating_known(state),
                 "managed_off": entity_id in managed_off,
+                "intelligent_auto": radiateurs_module.intelligent_auto(state),
             })
     return jsonify({
         "enabled": cfg.get("enabled", False),

@@ -25,6 +25,7 @@ function setDeviceState(key, state, opts = {}) {
     row.classList.toggle('is-on', isOn);
     row.classList.toggle('is-unknown', !known);
     row.classList.toggle('is-manual', !!opts.manual);
+    row.classList.toggle('is-alert', !!opts.alert);
     row.querySelector('.device-switch').setAttribute('aria-checked', String(isOn));
     if (!row.classList.contains('is-busy')) {
       const e = row.classList.contains('device-clim') ? 'e' : '';
@@ -123,18 +124,20 @@ async function updateClimStatus() {
 
 // Radiateur : interrupteur allumé s'il est alimenté (Programmation, Manuel, prise allumée), même thermostat
 // satisfait ; libellé = mode (Atlantic : auto = Programmation, heat = Manuel) et chauffe réelle si connue.
-// r : {state, on (en chauffe), known (chauffe connue), managed_off (coupé par la règle jour rouge)}
+// Sèche-serviettes Serenis en « auto » sans preset « prog » : mode Auto intelligent, anormal (en rouge).
+// r : {state, on (en chauffe), known (chauffe connue), managed_off (coupé par la règle jour rouge),
+//      intelligent_auto (Serenis en mode Auto intelligent)}
 function radiateurLabel(r) {
   if (r.state === 'off') return r.managed_off ? 'Coupé · jour rouge' : 'Éteint';
   const heating = r.known ? (r.on ? ' · chauffe' : ' · au repos') : '';
-  const mode = { auto: 'Programmation', heat: 'Manuel' }[r.state];
+  const mode = r.intelligent_auto ? '⚠ Auto (hors programmation)' : { auto: 'Programmation', heat: 'Manuel' }[r.state];
   return mode ? mode + heating : 'Allumé';
 }
 
 function renderRadiateurStatus(entityId, r) {
   const known = r.state != null && !['unknown', 'unavailable'].includes(r.state);
   setDeviceState(entityId, r.state, { on: known && r.state !== 'off', label: radiateurLabel(r),
-                                      manual: r.state === 'heat' });
+                                      manual: r.state === 'heat', alert: !!r.intelligent_auto });
 }
 
 async function updateRadiateurStatus(entityId) {

@@ -95,6 +95,20 @@ def plan_red_day(now: datetime, color: str, radiators: dict, managed: list,
     return to_off, to_on
 
 
+def is_towel_dryer(ha_state: dict | None) -> bool:
+    """Sèche-serviettes Atlantic via Overkiz (Serenis) : climate qui propose le preset « prog »
+    sans les presets Confort/Eco des radiateurs (voir `homeassistant._resume_service`)."""
+    presets = ((ha_state or {}).get("attributes") or {}).get("preset_modes") or []
+    return "prog" in presets and "comfort" not in presets
+
+
+def intelligent_auto(ha_state: dict | None) -> bool:
+    """Sèche-serviettes en mode Auto intelligent (apprentissage) au lieu de sa Programmation :
+    `hvac_mode` « auto » sans le preset « prog ». Anormal — il chauffe à consigne fixe toute la journée."""
+    return (is_towel_dryer(ha_state) and ha_state.get("state") == "auto"
+            and (ha_state.get("attributes") or {}).get("preset_mode") != "prog")
+
+
 # Unités acceptées pour le compteur d'énergie HA d'un radiateur, en kWh
 _ENERGY_UNITS = {"Wh": 0.001, "kWh": 1.0, "MWh": 1000.0}
 
