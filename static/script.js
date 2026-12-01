@@ -26,6 +26,7 @@ function setDeviceState(key, state, opts = {}) {
     row.classList.toggle('is-unknown', !known);
     row.classList.toggle('is-manual', !!opts.manual);
     row.classList.toggle('is-alert', !!opts.alert);
+    row.classList.toggle('is-heating', !!opts.heating);
     row.querySelector('.device-switch').setAttribute('aria-checked', String(isOn));
     if (!row.classList.contains('is-busy')) {
       const e = row.classList.contains('device-clim') ? 'e' : '';
@@ -137,7 +138,8 @@ function radiateurLabel(r) {
 function renderRadiateurStatus(entityId, r) {
   const known = r.state != null && !['unknown', 'unavailable'].includes(r.state);
   setDeviceState(entityId, r.state, { on: known && r.state !== 'off', label: radiateurLabel(r),
-                                      manual: r.state === 'heat', alert: !!r.intelligent_auto });
+                                      manual: r.state === 'heat', alert: !!r.intelligent_auto,
+                                      heating: known && r.known && r.on });
 }
 
 async function updateRadiateurStatus(entityId) {

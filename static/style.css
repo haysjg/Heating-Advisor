@@ -1340,6 +1340,13 @@ main {
   }
   .card-tempo-red .tempo-word { animation: tempo-word-shine 2.6s ease-in-out infinite, tempo-word-glow 1.8s ease-in-out infinite; }
 
+  /* Radiateur en chauffe (résistance active, chauffe connue) : icône qui clignote lentement */
+  @keyframes device-heating-blink {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.35; box-shadow: 0 0 4px -2px color-mix(in oklab, var(--dev) 30%, transparent); }
+  }
+  .device.is-heating .device-icon { animation: device-heating-blink 2.4s ease-in-out infinite; }
+
   /* Tempo rouge demain : battement discret */
   @keyframes tempo-pulse {
     0%, 100% { transform: scale(1);    filter: drop-shadow(0 0 0 rgba(239,68,68,0)); }
