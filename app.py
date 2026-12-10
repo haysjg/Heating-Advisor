@@ -1228,6 +1228,22 @@ def _heating_flow(data: dict, poele_ha: dict | None, clim_ha: dict | None, radia
     }
 
 
+def _systems_running(thermostat_state: dict, poele_ha: dict | None, clim_ha: dict | None) -> dict:
+    """Poêle / clim en marche pour les badges de l'accueil : état réel HA, sinon état mémorisé du thermostat.
+
+    L'état mémorisé peut être périmé (thermostat désactivé pendant un allumage ou une extinction à la main).
+    """
+    running = {}
+    for system, ha_state in (("poele", poele_ha), ("clim", clim_ha)):
+        real = (ha_state or {}).get("state")
+        if real in (None, "unavailable", "unknown"):
+            running[system] = (thermostat_state.get("state") == "on"
+                               and thermostat_state.get("active_system") == system)
+        else:
+            running[system] = real != "off"
+    return running
+
+
 @app.route("/")
 def index():
     try:
@@ -1254,6 +1270,7 @@ def index():
                 poele_state_value = poele_ha.get("state")
         if ha_client.is_clim_configured(config.HOME_ASSISTANT):
             clim_ha = ha_client.get_clim_state(config.HOME_ASSISTANT)
+        thermostat_state["running"] = _systems_running(thermostat_state, poele_ha, clim_ha)
 
         radiateurs_info = _radiateurs_info()
         return render_template("index.html", data=data, config=config, thermostat_state=thermostat_state,
@@ -1372,6 +1389,7 @@ def api_dashboard_refresh():
             "thermostat": {
                 "state": thermostat_state.get("state"),
                 "active_system": thermostat_state.get("active_system"),
+                "running": _systems_running(thermostat_state, poele_ha, clim_ha),
                 "enabled": thermostat_state.get("enabled", False),
                 "in_schedule": thermostat_state.get("in_schedule", False),
                 "suspended_until": thermostat_state.get("suspended_until"),
@@ -1863,6 +1881,12 @@ def api_thermostat_toggle():
     except Exception as e:
         logger.error("Sauvegarde thermostat enabled échouée : %s", e)
     _reschedule_thermostat()
+    if enabled:
+        # Contrôle immédiat : un poêle resté allumé pendant la désactivation peut déjà dépasser le seuil
+        try:
+            _scheduler.modify_job("thermostat_job", next_run_time=datetime.now(_scheduler.timezone))
+        except Exception:
+            pass
     logger.info("Thermostat → %s", "activé" if enabled else "désactivé")
     return jsonify({"status": "ok", "enabled": enabled})
 

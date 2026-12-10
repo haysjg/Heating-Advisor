@@ -384,7 +384,7 @@ Le thermostat automatique pilote le poêle selon la température intérieure mes
    - NON + poêle ON  + allumé ≥ grace_minutes → extinction fin de plage + notification push
 ```
 
-Un poêle ou une clim allumé hors de l'appli (ou pendant que le thermostat est désactivé) est adopté avec son heure d'allumage réelle (`last_changed` HA) : réactiver le thermostat hors plage éteint au cycle suivant un poêle qui tourne depuis plus de `grace_minutes`.
+Un poêle ou une clim allumé hors de l'appli (ou pendant que le thermostat est désactivé) est adopté avec son heure d'allumage réelle (`last_changed` HA) : réactiver le thermostat hors plage éteint au cycle suivant un poêle qui tourne depuis plus de `grace_minutes`. La réactivation déclenche un contrôle immédiat (seuil d'extinction déjà dépassé → extinction sans attendre l'intervalle), et les badges « État Poêle / Clim » de l'accueil suivent l'état réel HA (repli sur l'état mémorisé si HA est injoignable).
 
 ### Paramètres clés
 
@@ -705,7 +705,7 @@ le numéro PDL (14 chiffres ; espaces, tirets et points tolérés) et la clé d'
 | `GET /api/weather/conditions` | État du ciel (Open-Meteo, cache 15 min) pour l'illustration de la carte météo |
 | `GET /api/thermostat/state` | État courant du thermostat |
 | `GET /api/thermostat/diagnose` | Diagnostic complet (temp, sonde, présence, scheduler) |
-| `POST /api/thermostat/toggle` | Active/désactive le thermostat |
+| `POST /api/thermostat/toggle` | Active/désactive le thermostat (contrôle immédiat à l'activation) |
 | `POST /api/thermostat/resume` | Annule la suspension du thermostat |
 | `POST /api/thermostat/check-now` | Force une évaluation immédiate du thermostat |
 | `POST /api/thermostat/thresholds` | Modifie les seuils `{ "temp_on": 19.5, "temp_off": 21 }` (widget « Température de confort » du dashboard) |

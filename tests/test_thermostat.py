@@ -389,6 +389,24 @@ class TestCheckAndApply:
         check_and_apply(base_ha_cfg, base_thermostat_cfg, "poele")
         mock_ha_off.assert_called_once()
 
+    @freeze_time("2025-01-06 18:15:00")  # lundi, dans la plage
+    @patch("modules.thermostat.is_on_vacation", return_value=False)
+    @patch("modules.thermostat._load_state")
+    @patch("modules.thermostat._save_state")
+    @patch("modules.homeassistant.get_indoor_climate", return_value={"temperature": 23.4, "humidity": 50.0})
+    @patch("modules.homeassistant.get_state",
+           return_value={"state": "heat", "last_changed": "2025-01-06T12:00:00.000000+00:00"})
+    @patch("modules.homeassistant.turn_off", return_value=True)
+    @patch("modules.ntfy_push.send")
+    def test_reenabled_with_stove_on_above_threshold_turns_off(self, mock_ntfy, mock_ha_off, mock_ha_state,
+                                                               mock_indoor, mock_save, mock_load, _mock_vac,
+                                                               base_ha_cfg, base_thermostat_cfg):
+        # Thermostat réactivé alors que le poêle tourne depuis des heures et que le seuil
+        # d'extinction est dépassé : état mémorisé « off » périmé, adopté puis éteint aussitôt
+        mock_load.return_value = self._make_state(state="off")
+        check_and_apply(base_ha_cfg, base_thermostat_cfg, "poele")
+        mock_ha_off.assert_called_once()
+
     def test_ha_changed_at(self):
         from modules.thermostat import _ha_changed_at
         assert _ha_changed_at(None) is None

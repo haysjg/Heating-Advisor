@@ -159,6 +159,30 @@ def test_evaluation_forcee_avance_le_passage(client, app_module, monkeypatch):
     assert client.post("/api/thermostat/check-now", headers=FETCH).status_code == 409
 
 
+def test_reactivation_thermostat_controle_immediat(client, app_module, monkeypatch):
+    # Poêle resté allumé pendant la désactivation : pas d'attente d'un intervalle complet
+    calls = []
+    monkeypatch.setitem(app_module.config.THERMOSTAT, "enabled", False)
+    monkeypatch.setattr(app_module, "_reschedule_thermostat", lambda: None)
+    monkeypatch.setattr(app_module._scheduler, "modify_job", lambda job_id, **kw: calls.append((job_id, kw)))
+    _login(client)
+    assert client.post("/api/thermostat/toggle", json={"enabled": True}, headers=FETCH).status_code == 200
+    assert calls and calls[0][0] == "thermostat_job" and "next_run_time" in calls[0][1]
+
+    calls.clear()
+    assert client.post("/api/thermostat/toggle", json={"enabled": False}, headers=FETCH).status_code == 200
+    assert not calls
+
+
+def test_badges_accueil_suivent_etat_reel(app_module):
+    # Thermostat désactivé pendant que le poêle tournait : état mémorisé « off » périmé
+    stale = {"state": "off", "active_system": None}
+    assert app_module._systems_running(stale, {"state": "heat"}, {"state": "off"}) == {"poele": True, "clim": False}
+    # HA injoignable : repli sur l'état mémorisé
+    on_clim = {"state": "on", "active_system": "clim"}
+    assert app_module._systems_running(on_clim, None, {"state": "unavailable"}) == {"poele": False, "clim": True}
+
+
 # ── Linky : le test d'accès utilise le PDL et la clé saisis ──────────────
 
 def test_linky_test_utilise_les_valeurs_du_formulaire(client, app_module, monkeypatch):

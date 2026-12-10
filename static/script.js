@@ -1127,8 +1127,9 @@ const DashboardRefresh = {
 
     // Mise à jour badge Poêle
     // Carte teintée et « respirante » tant qu'un appareil tourne
-    const running = thermostat.state === 'on' && ['poele', 'clim'].includes(thermostat.active_system)
-      ? thermostat.active_system : null;
+    // Badges : état réel HA (« running »), l'état mémorisé peut être périmé
+    const real = thermostat.running || {};
+    const running = real.poele ? 'poele' : real.clim ? 'clim' : null;
     card.classList.toggle('thermo-running', !!running);
     card.classList.toggle('thermo-poele', running === 'poele');
     card.classList.toggle('thermo-clim', running === 'clim');
@@ -1136,7 +1137,7 @@ const DashboardRefresh = {
 
     const poeleBadgeEl = card.querySelector('[data-value="poele-badge"]');
     if (poeleBadgeEl) {
-      const poeleOn = thermostat.state === 'on' && thermostat.active_system === 'poele';
+      const poeleOn = !!real.poele;
       if (poeleOn && poeleBadgeEl.className !== 'thermostat-badge-on') setTimeout(() => playOnce(poeleBadgeEl, 'badge-pop'));
       poeleBadgeEl.className = poeleOn ? 'thermostat-badge-on' : 'thermostat-badge-off';
       poeleBadgeEl.innerHTML = poeleOn ? icon('flame') + 'Allumé' : icon('power') + 'Éteint';
@@ -1145,7 +1146,7 @@ const DashboardRefresh = {
     // Mise à jour badge Clim
     const climBadgeEl = card.querySelector('[data-value="clim-badge"]');
     if (climBadgeEl) {
-      const climOn = thermostat.state === 'on' && thermostat.active_system === 'clim';
+      const climOn = !!real.clim;
       if (climOn && climBadgeEl.className !== 'thermostat-badge-on') setTimeout(() => playOnce(climBadgeEl, 'badge-pop'));
       climBadgeEl.className = climOn ? 'thermostat-badge-on' : 'thermostat-badge-off';
       climBadgeEl.innerHTML = climOn ? icon('snowflake') + 'Allumée' : icon('power') + 'Éteinte';

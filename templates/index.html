@@ -603,7 +603,8 @@
         {% if data.inactive_reasons %}
         {% set ir = data.inactive_reasons %}
         {# Détecte si aucun système ne tourne physiquement (HA activé + thermostat off) #}
-        {% set nothing_running = config.HOME_ASSISTANT.enabled and thermostat_state.get('state') != 'on' %}
+        {% set _real = thermostat_state.get('running') or {} %}
+        {% set nothing_running = config.HOME_ASSISTANT.enabled and not _real.get('poele') and not _real.get('clim') %}
         {% if ir.clim or ir.poele %}
         <div class="inactive-reasons" data-value="inactive-reasons">
           {% if ir.shared and ir.clim %}
@@ -671,7 +672,8 @@
 
     {# ── Thermostat ── #}
     {% if config.HOME_ASSISTANT.enabled %}
-    {% set _thermo_sys = thermostat_state.get('active_system') if thermostat_state.state == 'on' else none %}
+    {% set _running = thermostat_state.get('running') or {} %}
+    {% set _thermo_sys = 'poele' if _running.get('poele') else 'clim' if _running.get('clim') else none %}
     <section class="card card-labeled{% if _thermo_sys in ('poele', 'clim') %} thermo-running thermo-{{ _thermo_sys }}{% endif %}" data-refresh="thermostat">
       <div class="today-label">AUJOURD'HUI</div>
       <h3>{{ icon('thermometer') }}Thermostat automatique</h3>
@@ -679,14 +681,14 @@
         <div>
           <p class="value-sub">
             État Poêle :
-            <span class="{% if thermostat_state.state == 'on' and thermostat_state.get('active_system') == 'poele' %}thermostat-badge-on{% else %}thermostat-badge-off{% endif %}" data-value="poele-badge">
-              {% if thermostat_state.state == 'on' and thermostat_state.get('active_system') == 'poele' %}{{ icon('flame') }}Allumé{% else %}{{ icon('power') }}Éteint{% endif %}
+            <span class="{% if _running.get('poele') %}thermostat-badge-on{% else %}thermostat-badge-off{% endif %}" data-value="poele-badge">
+              {% if _running.get('poele') %}{{ icon('flame') }}Allumé{% else %}{{ icon('power') }}Éteint{% endif %}
             </span>
           </p>
           <p class="value-sub">
             État Clim :
-            <span class="{% if thermostat_state.state == 'on' and thermostat_state.get('active_system') == 'clim' %}thermostat-badge-on{% else %}thermostat-badge-off{% endif %}" data-value="clim-badge">
-              {% if thermostat_state.state == 'on' and thermostat_state.get('active_system') == 'clim' %}{{ icon('snowflake') }}Allumée{% else %}{{ icon('power') }}Éteinte{% endif %}
+            <span class="{% if _running.get('clim') %}thermostat-badge-on{% else %}thermostat-badge-off{% endif %}" data-value="clim-badge">
+              {% if _running.get('clim') %}{{ icon('snowflake') }}Allumée{% else %}{{ icon('power') }}Éteinte{% endif %}
             </span>
           </p>
           <p class="value-sub">
