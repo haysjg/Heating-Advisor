@@ -16,14 +16,25 @@ function _deviceRows(key) {
   return document.querySelectorAll(`.device[data-device="${CSS.escape(key)}"]`);
 }
 
+// Commandes acceptées par HA dont l'appareil n'a pas encore confirmé l'effet : {clé: {action, until}}.
+// HA répond au service avant que l'appareil (cloud poêle, clim, Overkiz) ait changé d'état : une relecture
+// immédiate renvoie encore l'ancien état. L'interrupteur reste donc en attente jusqu'à la confirmation.
+const _pendingCommands = {};
+const PENDING_TIMEOUT_MS = 90000;
+const PENDING_POLL_MS = 3000;
+
 // Affiche l'état réel d'un appareil : interrupteur, libellé, teinte.
 // opts (radiateurs) : on = alimenté, label = libellé détaillé, manual = mode manuel (programmation ignorée)
+// Commande en attente : l'état réel qui la confirme la clôt, sinon l'interrupteur montre l'état demandé.
 function setDeviceState(key, state, opts = {}) {
   const known = state != null && !['unknown', 'unavailable'].includes(state);
-  const isOn = opts.on ?? (state === 'heat' || state === 'on');
+  let isOn = opts.on ?? (state === 'heat' || state === 'on');
+  const pending = _pendingCommands[key];
+  if (pending && known && isOn === (pending.action === 'on')) delete _pendingCommands[key];
+  else if (pending) isOn = pending.action === 'on';
   _deviceRows(key).forEach(row => {
     row.classList.toggle('is-on', isOn);
-    row.classList.toggle('is-unknown', !known);
+    row.classList.toggle('is-unknown', !known && !pending);
     row.classList.toggle('is-manual', !!opts.manual);
     row.classList.toggle('is-alert', !!opts.alert);
     row.classList.toggle('is-heating', !!opts.heating);
@@ -54,18 +65,41 @@ function toggleDevice(btn) {
   else controlRadiateur(key, action);
 }
 
-// Commande manuelle commune : endpoint HA, toast, puis relecture de l'état réel
-async function _controlDevice(key, endpoint, action, label, onSuccess) {
+// Relit l'état réel toutes les PENDING_POLL_MS jusqu'à ce qu'il confirme la commande, au plus PENDING_TIMEOUT_MS
+async function _awaitConfirmation(key, refresh) {
+  while (_pendingCommands[key]) {
+    await new Promise(resolve => setTimeout(resolve, PENDING_POLL_MS));
+    await refresh();
+    if (_pendingCommands[key] && Date.now() >= _pendingCommands[key].until) {
+      delete _pendingCommands[key];
+      return false;
+    }
+  }
+  return true;
+}
+
+// Commande manuelle commune : endpoint HA, attente de l'état réel confirmant la commande, toast
+async function _controlDevice(key, endpoint, action, label, refresh, onConfirmed) {
   const previous = _deviceRows(key)[0]?.querySelector('.device-state').textContent;
-  _setDeviceBusy(key, true, action === 'on' ? 'Allumage…' : 'Extinction…');
+  const progress = action === 'on' ? 'Allumage…' : 'Extinction…';
+  const e = label === 'Clim' ? 'e' : '';
+  _setDeviceBusy(key, true, progress);
   try {
     const response = await fetch(`${endpoint}?manual=true`, { method: 'POST' });
     const data = await response.json();
     if (response.ok && data.status === 'ok') {
-      showToast(`${label} ${action === 'on' ? 'allumé' : 'éteint'}${label === 'Clim' ? 'e' : ''}`, 'success');
+      _pendingCommands[key] = { action, until: Date.now() + PENDING_TIMEOUT_MS };
+      _setDeviceBusy(key, true, `${progress} attente de l'appareil`);
+      setDeviceState(key, null);  // état réel inconnu ici : l'interrupteur montre l'état demandé
+      const confirmed = await _awaitConfirmation(key, refresh);
       _setDeviceBusy(key, false);
-      setDeviceState(key, action);
-      onSuccess();
+      await refresh();
+      if (confirmed) {
+        showToast(`${label} ${action === 'on' ? 'allumé' : 'éteint'}${e}`, 'success');
+        onConfirmed?.();
+      } else {
+        showToast(`${label} : l'appareil n'a pas confirmé ${action === 'on' ? "l'allumage" : "l'extinction"}`, 'error');
+      }
       return;
     }
     showToast(data.error || 'Erreur', 'error');
@@ -76,20 +110,20 @@ async function _controlDevice(key, endpoint, action, label, onSuccess) {
   _setDeviceBusy(key, false, previous);
 }
 
+// Après confirmation du poêle ou de la clim : recommandation, thermostat et flux dépendent de leur état
+function _refreshDashboard() {
+  if ((window.AJAX_REFRESH_INTERVAL || 0) > 0) DashboardRefresh.fetchAndUpdate();
+  else location.reload();
+}
+
 function controlPoele(action) {
   const endpoint = action === 'on' ? '/api/ha/turn_on' : '/api/ha/turn_off';
-  return _controlDevice('poele', endpoint, action, 'Poêle', () => {
-    updatePoeleStatus();
-    setTimeout(() => location.reload(), 1500);
-  });
+  return _controlDevice('poele', endpoint, action, 'Poêle', updatePoeleStatus, _refreshDashboard);
 }
 
 function controlClim(action) {
   const endpoint = action === 'on' ? '/api/ha/clim/turn_on' : '/api/ha/clim/turn_off';
-  return _controlDevice('clim', endpoint, action, 'Clim', () => {
-    updateClimStatus();
-    setTimeout(() => location.reload(), 1500);
-  });
+  return _controlDevice('clim', endpoint, action, 'Clim', updateClimStatus, _refreshDashboard);
 }
 
 function controlRadiateur(entityId, action) {
