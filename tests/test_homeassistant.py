@@ -210,7 +210,9 @@ class TestOverkizHeating:
 
     def test_failures_back_off(self, session, monkeypatch):
         # Cloud Overkiz saturé : délai doublé à chaque échec, plafonné ; un succès revient au rythme normal
-        now = [ha.time.monotonic()]
+        # Horloge entière : partir de time.monotonic() réel laissait l'arrondi flottant rendre
+        # (t + 2 × max) − (t + max) un peu inférieur à max (échec intermittent)
+        now = [1000.0]
         monkeypatch.setattr(ha.time, "monotonic", lambda: now[0])
         session.get.side_effect = ha.requests.HTTPError("500 Server Error")
         ttl = ha.WORKING_RATE_TTL_SECONDS
