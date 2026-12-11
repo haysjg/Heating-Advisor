@@ -660,7 +660,9 @@ def _record_history():
             clim_ha.get("state") if clim_ha else None, th_state, ha_client.is_clim_configured(config.HOME_ASSISTANT))
         radiators = _radiator_states()
         radiators_on = sum(1 for r in radiators if r["on"]) if radiators else None
-        if history_module.record(outdoor_temp, indoor_temp, heating_state, tempo_color, clim_state, radiators_on):
+        radiators_on_ids = [r["entity_id"] for r in radiators if r["on"]] if radiators else None
+        if history_module.record(outdoor_temp, indoor_temp, heating_state, tempo_color, clim_state, radiators_on,
+                                 radiators_on_ids):
             _notify_ignitions()
         pellet_refill.tick(heating_state == "on", _pellet_cycle_hours(), config.EMAIL, config.NTFY)
         _record_radiators(data, radiators)
@@ -1196,7 +1198,9 @@ def _heating_flow(data: dict, poele_ha: dict | None, clim_ha: dict | None, radia
                                "mode": r.get("state"), "program": r.get("program"),
                                "power_kw": power, "metered": bool(r.get("metered")),
                                "today_kwh": r.get("today_kwh", 0.0), "today_cost": r.get("today_cost", 0.0),
-                               "cost_per_hour": round(draw * price, 2) if on else 0})
+                               "cost_per_hour": round(draw * price, 2) if on else 0,
+                               # Lectures du jour où il chauffait : sa piste dans le ruban, dépliée sous « Radiateurs »
+                               "timeline": today.get("radiator_timeline", {}).get(r.get("entity_id", ""), [])})
         radiators_cost += draw * price if on else 0
     indoor = data.get("indoor") or {}
     return {

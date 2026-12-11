@@ -345,45 +345,77 @@ function renderHeatingFlow(f) {
 
 // Ruban de la journée : une piste par appareil (poêle, clim, radiateurs), segments de 10 min en chauffe,
 // fond bleuté en heures creuses, partie à venir estompée, repère « maintenant ». Animé au premier affichage.
+// Plusieurs radiateurs : la piste commune se déplie (clic) en une piste par radiateur.
 function renderFlowRibbon(card, f) {
   const box = card.querySelector('#flow-ribbon');
   if (!box) return;
   const timeline = f.timeline || [];
+  const radiators = f.radiateurs.items || [];
   const lanes = [{ bit: 1, name: 'Poêle', color: '#fb923c' }];
   if (f.clim.configured) lanes.push({ bit: 2, name: 'Clim', color: '#60a5fa' });
-  if (f.radiateurs.count) lanes.push({ bit: 4, name: 'Radiateurs', color: '#f472b6' });
+  if (f.radiateurs.count) lanes.push({ bit: 4, name: 'Radiateurs', color: '#f472b6', expand: radiators.length > 1 });
   if (!timeline.length) { box.hidden = true; return; }
   box.hidden = false;
+  if (!box._bound) {
+    box._bound = true;
+    box.addEventListener('click', e => {
+      if (!e.target.closest('[data-rb-toggle]')) return;
+      box.dataset.radiOpen = box.dataset.radiOpen === '1' ? '' : '1';
+      if (card._flow) renderFlowRibbon(card, card._flow);
+    });
+  }
+  const open = box.dataset.radiOpen === '1';
   const now = new Date();
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const [hpStart, hpEnd] = f.hp || [6, 22];
   const fmtMin = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
   const summary = [];
-  const rows = lanes.map(lane => {
-    // Lectures consécutives fusionnées en segments [début, fin)
+  // Lectures consécutives (minutes du jour) fusionnées en segments [début, fin)
+  const segsOf = minutes => {
     const segs = [];
-    timeline.forEach(([m, mask]) => {
-      if (!(mask & lane.bit)) return;
+    minutes.forEach(m => {
       const last = segs[segs.length - 1];
       if (last && m - last[1] <= 2) last[1] = Math.min(m + 10, 1440); else segs.push([m, Math.min(m + 10, 1440)]);
     });
+    return segs;
+  };
+  const row = (minutes, color, sub) => {
+    const segs = segsOf(minutes);
     const total = segs.reduce((sum, [a, b]) => sum + b - a, 0);
-    if (total) summary.push(`${lane.name.toLowerCase()} ${fmtMin(total)}`);
-    const rects = segs.map(([a, b]) => `<rect class="rb-on" x="${a}" width="${b - a}" height="10" fill="${lane.color}"/>`).join('');
-    return { lane, total, svg: `<svg class="flow-ribbon-lane" viewBox="0 0 1440 10" preserveAspectRatio="none" aria-hidden="true">
+    const rects = segs.map(([a, b]) => `<rect class="rb-on" x="${a}" width="${b - a}" height="10" fill="${color}"/>`).join('');
+    return { total, svg: `<svg class="flow-ribbon-lane${sub ? ' is-sub' : ''}" viewBox="0 0 1440 10" preserveAspectRatio="none" aria-hidden="true">
       <rect class="rb-bg" width="1440" height="10"/>
       <rect class="rb-hc" width="${hpStart * 60}" height="10"/><rect class="rb-hc" x="${hpEnd * 60}" width="${1440 - hpEnd * 60}" height="10"/>
       ${rects}<rect class="rb-future" x="${nowMin}" width="${1440 - nowMin}" height="10"/></svg>` };
+  };
+  const lbls = [], tracks = [];
+  lanes.forEach(lane => {
+    const { total, svg } = row(timeline.filter(([, mask]) => mask & lane.bit).map(([m]) => m), lane.color);
+    if (total) summary.push(`${lane.name.toLowerCase()} ${fmtMin(total)}`);
+    const inner = `<i style="background:${lane.color}"></i>${lane.name}${total ? `<small>${fmtMin(total)}</small>` : ''}`;
+    if (!lane.expand) {
+      lbls.push(`<span>${inner}</span>`);
+      tracks.push(svg);
+      return;
+    }
+    lbls.push(`<button type="button" class="flow-ribbon-toggle" data-rb-toggle aria-expanded="${open}"
+      aria-label="${open ? 'Masquer' : 'Afficher'} la piste de chaque radiateur">${inner}<b class="flow-chevron">▾</b></button>`);
+    tracks.push(svg.replace('<svg class="flow-ribbon-lane', '<svg data-rb-toggle class="flow-ribbon-lane is-toggle'));
+    if (!open) return;
+    radiators.forEach(rad => {
+      const sub = row(rad.timeline || [], lane.color, true);
+      lbls.push(`<span class="is-sub">${escapeHtml(rad.name)}${sub.total ? `<small>${fmtMin(sub.total)}</small>` : ''}</span>`);
+      tracks.push(sub.svg);
+    });
   });
   const isNew = !box.dataset.drawn;
   box.dataset.drawn = '1';
   box.classList.toggle('is-new', isNew);
   box.setAttribute('aria-label', `Aujourd'hui : ${summary.join(', ') || 'aucun chauffage'}`);
   box.innerHTML = `<div class="flow-ribbon-grid">
-      <div class="flow-ribbon-lbls">${rows.map(({ lane, total }) =>
-        `<span><i style="background:${lane.color}"></i>${lane.name}${total ? `<small>${fmtMin(total)}</small>` : ''}</span>`).join('')}</div>
+      <div class="flow-ribbon-lbls">${lbls.join('')}</div>
       <div class="flow-ribbon-tracks">
-        ${rows.map(row => row.svg).join('')}
+        ${tracks.join('')}
         <span class="flow-ribbon-now" style="left:${(nowMin / 1440 * 100).toFixed(2)}%"></span>
         <div class="flow-ribbon-axis">${[0, 6, 12, 18, 24].map(h => `<span style="left:${h / 24 * 100}%">${h} h</span>`).join('')}</div>
       </div>

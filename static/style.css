@@ -2214,6 +2214,16 @@ html[data-stove="on"] #recommendation .embers { display: block; }
                          color: var(--text-sub); white-space: nowrap; }
 .flow-ribbon-lbls i { width: 6px; height: 6px; border-radius: 50%; }
 .flow-ribbon-lbls small { color: var(--text); font-variant-numeric: tabular-nums; margin-left: 0.15rem; }
+/* Piste commune des radiateurs : se déplie en une piste par radiateur */
+.flow-ribbon-toggle { all: unset; display: flex; align-items: center; gap: 0.35rem; height: 10px; cursor: pointer;
+                      font: 500 0.72rem 'Inter', system-ui, sans-serif; color: var(--text-sub); white-space: nowrap; }
+.flow-ribbon-toggle:hover, .flow-ribbon-toggle:focus-visible { color: var(--text); }
+.flow-ribbon-toggle:focus-visible { outline: 2px solid var(--accent, #60a5fa); outline-offset: 3px; border-radius: 3px; }
+.flow-ribbon-toggle .flow-chevron { font-weight: 400; transition: transform .2s; }
+.flow-ribbon-toggle[aria-expanded="true"] .flow-chevron { transform: rotate(180deg); }
+.flow-ribbon-lbls span.is-sub { display: block; line-height: 10px; padding-left: 0.85rem; font-size: 0.68rem; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
+.flow-ribbon-lane.is-toggle { cursor: pointer; }
+.flow-ribbon-lane.is-sub .rb-on { opacity: .75; }
 .flow-ribbon-tracks { position: relative; display: flex; flex-direction: column; gap: 6px; }
 .flow-ribbon-lane { display: block; width: 100%; height: 10px; border-radius: 3px; overflow: hidden; }
 .rb-bg { fill: var(--border); opacity: .45; }

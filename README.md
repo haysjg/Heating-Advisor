@@ -136,7 +136,10 @@ tuyaux des appareils en chauffe ; les appareils à l'arrêt s'estompent, ceux ab
 - **Ruban de la journée** sous le schéma : une piste par appareil (poêle, clim, radiateurs), segments de 10 min en
   chauffe, durée cumulée, fond bleuté en heures creuses, repère « maintenant ». Source : `heating_today()["timeline"]`
   ([minute du jour, masque 1 poêle | 2 clim | 4 radiateurs] par lecture) ; le nombre de radiateurs en chauffe est
-  historisé dans `readings.radiators_on` (NULL avant son introduction).
+  historisé dans `readings.radiators_on` (NULL avant son introduction). Avec plusieurs radiateurs, un clic sur la
+  piste « Radiateurs » (libellé ou barre) déplie une piste par radiateur : `heating_today()["radiator_timeline"]`
+  ({entity_id: [minutes du jour]}), depuis `readings.radiators_on_ids` (liste JSON des radiateurs en chauffe, NULL
+  avant son introduction), exposé en `timeline` sur chaque radiateur du flux.
 - **Infobulles** au survol, au toucher ou au focus clavier d'un appareil : état, depuis quand, coût horaire, coût du jour
   (kWh mesurés ou estimés pour un radiateur). Pastilles radiateurs : barre de kWh du jour rapportés au plus gros consommateur.
 - Compteur : bref éclat doré à chaque euro franchi. Toutes les animations respectent « réduire les animations ».

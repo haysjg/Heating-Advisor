@@ -357,7 +357,7 @@
         <text class="flow-sub" x="180" y="{{ _mhy + 36 }}" text-anchor="middle" data-text="comfort"></text>
       </svg>
       {# Ruban de la journée : qui a chauffé quand, fond heures creuses ; dessiné par renderFlowRibbon #}
-      <div class="flow-ribbon" id="flow-ribbon" role="img" aria-label="Chauffage de la journée par appareil"></div>
+      <div class="flow-ribbon" id="flow-ribbon" role="group" aria-label="Chauffage de la journée par appareil"></div>
       <div class="flow-tip" id="flow-tip" role="tooltip" hidden></div>
       {% if heating_flow.radiateurs.grouped %}
       {# Détail des radiateurs regroupés : ouvert en touchant le nœud « Radiateurs », rempli par renderHeatingFlow #}

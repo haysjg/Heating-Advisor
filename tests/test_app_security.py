@@ -335,7 +335,7 @@ def test_historique_compte_les_radiateurs_en_chauffe(app_module, monkeypatch):
     monkeypatch.setattr(app_module.history_module, "record_radiators", lambda rows, price: seen.update(rows=rows))
     monkeypatch.setattr(app_module.pellet_refill, "tick", lambda *a: None)
     app_module._record_history()
-    assert seen["args"][-1] == 1 and len(seen["rows"]) == 2
+    assert seen["args"][-2:] == (1, ["climate.a"]) and len(seen["rows"]) == 2
 
 
 def test_puissance_radiateur(app_module, monkeypatch):

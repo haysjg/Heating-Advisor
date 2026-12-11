@@ -333,6 +333,12 @@ def _migrate_016(conn):
     conn.execute("ALTER TABLE radiator_meter ADD COLUMN pending_kwh REAL NOT NULL DEFAULT 0")
 
 
+def _migrate_017(conn):
+    """readings.radiators_on_ids : radiateurs en chauffe à chaque lecture (liste JSON d'entity_id), pour la piste
+    de chaque radiateur dans le ruban de la journée de l'accueil. NULL pour les lectures antérieures."""
+    conn.execute("ALTER TABLE readings ADD COLUMN radiators_on_ids TEXT")
+
+
 # Liste ordonnée des migrations. L'index+1 correspond au numéro de version.
 MIGRATIONS = [
     _migrate_001,
@@ -351,6 +357,7 @@ MIGRATIONS = [
     _migrate_014,
     _migrate_015,
     _migrate_016,
+    _migrate_017,
 ]
 
 

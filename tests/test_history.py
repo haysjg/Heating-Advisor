@@ -461,6 +461,27 @@ class TestHeatingToday:
         r = history.heating_today(base_config, now=self.NOW)
         assert r["timeline"] == [[360, 1 | 4], [370, 2], [380, 0]]
 
+    def test_radiator_timeline(self, base_config):
+        with history._connect() as conn:
+            conn.executemany(
+                "INSERT INTO readings (ts, outdoor_temp, poele_state, tempo_color, clim_state, radiators_on_ids) "
+                "VALUES (?, 5.0, 'off', 'BLUE', 'off', ?)", [
+                    ("2026-11-13T23:50:00", '["climate.r1"]'),               # veille : hors ruban
+                    ("2026-11-14T06:00:00", '["climate.r1", "climate.r2"]'),
+                    ("2026-11-14T06:10:00", None),                            # lecture antérieure au suivi
+                    ("2026-11-14T06:20:00", '["climate.r2"]'),
+                    ("2026-11-14T06:30:00", "[]"),
+                ])
+        r = history.heating_today(base_config, now=self.NOW)
+        assert r["radiator_timeline"] == {"climate.r1": [360], "climate.r2": [360, 380]}
+
+    def test_record_stores_radiators_on_ids(self, base_config):
+        history.record(5.0, 20.0, "off", "BLUE", "off", 1, ["climate.r1"])
+        history.record(5.0, 20.0, "off", "BLUE", "off")
+        with history._connect() as conn:
+            rows = [r[0] for r in conn.execute("SELECT radiators_on_ids FROM readings ORDER BY rowid")]
+        assert rows == ['["climate.r1"]', None]
+
     def test_no_readings(self, base_config):
         r = history.heating_today(base_config, now=self.NOW)
         assert r["today_cost"]["total"] == 0 and r["since"] == {"poele": None, "clim": None}
