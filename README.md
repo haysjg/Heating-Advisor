@@ -571,7 +571,7 @@ sudo docker exec -it ntfy ntfy token add <utilisateur>
 
 ### Configuration dans Heating Advisor
 
-Accessible via `/config` → section **🔔 Notifications push** :
+Accessible via `/config#connexions` → section **🔔 Notifications push** :
 
 | Paramètre | Description |
 |---|---|
@@ -583,7 +583,7 @@ Accessible via `/config` → section **🔔 Notifications push** :
 
 ## Double authentification (TOTP)
 
-Optionnelle, activée depuis `/config` → **🛡️ Double authentification** : scanner le QR code avec Google Authenticator (ou Aegis, Bitwarden…), confirmer avec un code, puis noter les 8 codes de secours (affichés une seule fois, stockés hachés).
+Optionnelle, activée depuis `/config#compte` → **🛡️ Double authentification** : scanner le QR code avec Google Authenticator (ou Aegis, Bitwarden…), confirmer avec un code, puis noter les 8 codes de secours (affichés une seule fois, stockés hachés).
 
 - À la connexion, le mot de passe ouvre seulement la page `/login/code` (5 min, 5 essais/min) ; un code déjà utilisé est refusé.
 - « Se souvenir de cet appareil » : cookie signé valable 30 jours, révoqué par un changement de mot de passe, un changement de MFA ou « Déconnecter tous les appareils ».
@@ -621,7 +621,7 @@ Le relevé d'une semaine arrive le mardi suivant : la « Comparaison à date » 
 
 ### Configuration dans Heating Advisor
 
-Accessible via `/config` → section **⚡ Suivi électricité** :
+Accessible via `/config#electricite` → section **⚡ Suivi électricité** :
 
 | Paramètre | Description |
 |---|---|
@@ -735,6 +735,8 @@ Icônes au trait [Lucide](https://lucide.dev) (licence ISC) regroupées dans le 
 ## Configuration
 
 Tous les paramètres sont modifiables via l'interface `/config` sans rebuild Docker. Les valeurs sont sauvegardées dans `data/config_override.json` et surchargent `config.py` au démarrage.
+
+La page est découpée en onglets : **Chauffage** (thermostat, présence, logement, poêle, clim), **Radiateurs**, **Électricité** (tarifs Tempo, heures pleines, Linky, IMAP), **Connexions** (Home Assistant, ntfy, email, stations météo, localisation) et **Compte** (mot de passe, MFA, apparence, export / import). Les onglets ne font que regrouper l'affichage : la barre du bas, toujours visible, enregistre en un clic les champs de tous les onglets, signale les modifications non enregistrées (point orange sur l'onglet concerné) et demande confirmation avant de quitter la page. Les réglages rarement touchés (durées et sécurités du thermostat, SMTP, filtres IMAP, NAS, coordonnées GPS) sont repliés sous « Avancé ». L'onglet s'ouvre depuis l'URL (`/config#radiateurs`). Mot de passe, MFA et thème du fond gardent leurs propres boutons, indépendants d'« Enregistrer ».
 
 ### Blocs principaux
 

@@ -274,7 +274,7 @@
         <div class="rule-title">Plages horaires</div>
         <div class="rule-desc">
           Le thermostat ne fonctionne qu'à l'intérieur des plages horaires configurées
-          dans <a href="/config" style="color:var(--blue)">Config</a>.
+          dans <a href="/config#chauffage" style="color:var(--blue)">Config</a>.
           Hors plage, le système s'éteint après une grâce de
           <strong>{{ config.THERMOSTAT.end_of_schedule_grace_minutes }} min</strong>
           (pour absorber les démarrages tardifs en fin de plage).
@@ -520,7 +520,7 @@ docker-compose logs --tail=20</pre>
         </a>
         <a href="/config" class="page-card">
           <div class="page-card-title">{{ icon('settings') }}Config</div>
-          <div class="page-card-desc">Paramètres Tempo, plages horaires, thermostat, Home Assistant, notifications.</div>
+          <div class="page-card-desc">Onglets Chauffage, Radiateurs, Électricité, Connexions et Compte.</div>
         </a>
         <a href="/api/thermostat/diagnose" class="page-card" target="_blank">
           <div class="page-card-title">{{ icon('search') }}Diagnostic</div>

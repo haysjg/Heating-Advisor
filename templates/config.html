@@ -111,645 +111,191 @@
       padding: 0.75rem 0.9rem 0.9rem;
       border-top: 1px solid var(--border);
     }
+
+    /* ── Onglets ── */
+    .cfg { max-width: 980px; margin: 0 auto; padding: 0 1rem; }
+    .cfg-tabs {
+      position: sticky; top: 0; z-index: 20;
+      display: flex; gap: 0.25rem;
+      margin: 0 -1rem 1rem; padding: 0.6rem 1rem 0;
+      background: color-mix(in oklab, var(--bg) 88%, transparent);
+      -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto; scrollbar-width: none;
+    }
+    .cfg-tabs::-webkit-scrollbar { display: none; }
+    .cfg-tab {
+      position: relative; flex-shrink: 0; white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      background: none; border: none; border-bottom: 2px solid transparent;
+      padding: 0.55rem 0.85rem 0.65rem; margin-bottom: -1px;
+      color: var(--text-sub); font: inherit; font-size: 0.9rem; cursor: pointer;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .cfg-tab:hover { color: var(--text); }
+    .cfg-tab[aria-selected="true"] { color: var(--text); font-weight: 600; border-bottom-color: var(--blue); }
+    .cfg-tab:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; border-radius: 6px; }
+    .cfg-tab-dot {
+      width: 6px; height: 6px; border-radius: 50%; background: var(--warm);
+      visibility: hidden;
+    }
+    .cfg-tab[data-dirty] .cfg-tab-dot { visibility: visible; }
+    .cfg-panel { display: flex; flex-direction: column; gap: 1rem; }
+    .cfg-panel[hidden] { display: none; }
+
+    /* ── Contenu des cartes ── */
+    .cfg input:not([type=checkbox]):not([type=radio]):not([type=file]), .cfg select {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+      color: var(--text); padding: 0.45rem 0.65rem; font-size: 0.92rem; min-width: 0;
+      transition: border-color 0.15s;
+    }
+    .cfg input:focus, .cfg select:focus { outline: none; border-color: var(--blue); }
+    .cfg input[type=checkbox] { width: 1.1rem; height: 1.1rem; accent-color: var(--blue); cursor: pointer; flex-shrink: 0; }
+    .cfg-sub {
+      font-size: 0.78rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+      color: var(--text-sub); margin: 1.25rem 0 0.6rem;
+    }
+    h3 + .cfg-sub { margin-top: 0; }
+    .cfg-sub small { text-transform: none; letter-spacing: 0; font-weight: 400; }
+    .cfg-check { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; }
+    .cfg-check label { font-size: 0.9rem; cursor: pointer; }
+    .cfg-intro { display: block; margin: 0 0 1rem; font-size: 0.8rem; color: var(--text-sub); }
+    .cfg-note { display: block; margin: 0.5rem 0 0; font-size: 0.75rem; color: var(--text-sub); opacity: 0.8; }
+    .cfg-actions { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-top: 1rem; }
+    .cfg-schedule-head { font-size: 0.75rem; color: var(--text-sub); }
+    .cfg-schedule {
+      display: grid; grid-template-columns: 5.5rem repeat(3, minmax(0, 1fr));
+      gap: 0.5rem 0.75rem; align-items: center;
+    }
+    .cfg-schedule-day { font-size: 0.88rem; }
+    .cfg-prices {
+      display: grid; grid-template-columns: 5.5rem repeat(2, minmax(0, 1fr));
+      gap: 0.5rem 0.75rem; align-items: center; max-width: 520px;
+    }
+    .cfg-price-label { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.88rem; }
+
+    /* ── Radiateurs ── */
+    .cfg-legend { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 1rem; font-size: 0.78rem; color: var(--text-sub); }
+    .cfg-legend b { color: var(--text); font-weight: 600; }
+    #radiateurs_list { display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 0.75rem; }
+    .radiateur-row {
+      display: flex; flex-direction: column; gap: 0.5rem;
+      padding: 0.7rem 0.8rem; border: 1px solid var(--border); border-radius: 10px;
+      background: color-mix(in oklab, var(--bg) 55%, transparent);
+    }
+    .rad-line { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .rad-details { padding-left: 1.6rem; font-size: 0.8rem; color: var(--text-sub); }
+    .radiateur-row .radiateur-name { width: 10rem; font-weight: 600; }
+    .radiateur-row .radiateur-entity { flex: 1; min-width: 12rem; font-family: monospace; font-size: 0.85rem; }
+    .radiateur-row .radiateur-power { width: 4.5rem; }
+    .radiateur-row .radiateur-energy { flex: 1; min-width: 12rem; font-family: monospace; font-size: 0.8rem; }
+    .radiateur-row .rad-details input, .radiateur-row .rad-details select { font-size: 0.8rem; padding: 0.3rem 0.5rem; }
+    .rad-field { display: inline-flex; align-items: center; gap: 0.4rem; }
+    .rad-remove, .radiateur-detect {
+      background: none; border: 1px solid var(--border); border-radius: 6px;
+      padding: 0.25rem 0.55rem; cursor: pointer; font-size: 0.82rem; flex-shrink: 0;
+    }
+    .rad-remove { color: var(--text-sub); }
+    .rad-remove:hover { color: var(--red); border-color: var(--red); }
+    .radiateur-detect { color: var(--blue); }
+    .rad-add {
+      width: 100%; background: none; border: 1px dashed var(--border); border-radius: 8px;
+      padding: 0.5rem 0.75rem; cursor: pointer; color: var(--blue); font-size: 0.85rem;
+    }
+    .rad-add:hover { border-color: var(--blue); }
+
+    /* ── Barre d'enregistrement ── */
+    .cfg-savebar {
+      position: sticky; bottom: 0; z-index: 20;
+      display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem; flex-wrap: wrap;
+      margin: 1rem -1rem 0; padding: 0.75rem 1rem;
+      background: color-mix(in oklab, var(--bg) 88%, transparent);
+      -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+    }
+    .cfg-dirty { margin-right: auto; font-size: 0.85rem; color: var(--text-sub); }
+    .cfg-dirty.is-dirty { color: var(--warm); }
+    .cfg-dirty.is-dirty::before { content: '●'; margin-right: 0.4rem; }
+
+    @media (max-width: 600px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .cfg { padding: 0 0.5rem; }
+      .cfg-tabs, .cfg-savebar { margin-left: -0.5rem; margin-right: -0.5rem; }
+      .cfg-schedule { grid-template-columns: 3.9rem repeat(3, minmax(0, 1fr)); gap: 0.35rem; }
+      .cfg-schedule-day { font-size: 0.8rem; }
+      .cfg .cfg-schedule input { padding: 0.4rem 0.25rem; font-size: 0.85rem; text-align: center; }
+      .cfg-schedule input::-webkit-calendar-picker-indicator { display: none; }
+      .radiateur-row .radiateur-name { flex: 1; width: auto; }
+      .radiateur-row .radiateur-entity { flex-basis: 100%; order: 3; }
+      .rad-details { padding-left: 0; }
+    }
   </style>
 {% endblock %}
 
 {% block content %}
-
-    {# ── Poêle à granulés ── #}
-    <div class="card form-section">
-      <h3>{{ icon('flame') }}Poêle à granulés</h3>
-      <div class="form-grid">
-
-        <div class="form-group">
-          <label>Nombre de sacs</label>
-          <input type="number" id="nb_sacs" min="1" step="1"
-                 value="{{ purchase.nb_sacs if purchase.nb_sacs else 72 }}"
-                 oninput="calcPoele()">
-        </div>
-
-        <div class="form-group">
-          <label>Prix total livraison (€)</label>
-          <input type="number" id="prix_livraison" min="0" step="0.01"
-                 value="{{ purchase.prix_livraison if purchase.prix_livraison else '457.20' }}"
-                 oninput="calcPoele()">
-        </div>
-
-        <div class="form-group">
-          <label>Poids par sac (kg)</label>
-          <input type="number" id="poids_sac" min="1" step="0.5"
-                 value="{{ purchase.poids_sac if purchase.poids_sac else 15 }}"
-                 oninput="calcPoele()">
-        </div>
-
-        <div class="form-group">
-          <label>Prix calculé (€/kg)</label>
-          <div class="computed-value" id="pellet_price_display">
-            {{ "%.4f"|format(config.POELE.pellet_price_per_kg) }}
-          </div>
-          <span class="hint">= prix livraison ÷ (nb sacs × poids sac)</span>
-        </div>
-
-        <div class="form-group">
-          <label>Durée d'un sac (heures)</label>
-          <input type="number" id="hours_per_bag" min="1" max="50" step="0.5"
-                 value="{{ purchase.hours_per_bag if purchase.hours_per_bag else (config.POELE.poids_sac_default | default(15) / config.POELE.consumption_kg_per_hour) | round(1) }}"
-                 oninput="calcPoele()">
-          <span class="hint">Durée réelle observée (ex: 14h pour un sac de 15 kg)</span>
-        </div>
-
-        <div class="form-group">
-          <label>Consommation calculée (kg/h)</label>
-          <div class="computed-value" id="consumption_display">
-            {{ "%.2f"|format(config.POELE.consumption_kg_per_hour) }}
-          </div>
-          <span class="hint">= poids sac ÷ durée sac</span>
-        </div>
-
-        <div class="form-group">
-          <label>Rendement (%)</label>
-          <input type="number" id="efficiency" min="50" max="100" step="1"
-                 value="{{ (config.POELE.efficiency * 100)|int }}">
-        </div>
-
-        <div class="form-group">
-          <label>Puissance thermique (kW)</label>
-          <input type="number" id="poele_thermal_output_kw" min="1" step="0.5"
-                 value="{{ config.POELE.thermal_output_kw }}">
-        </div>
-
-      </div>
-    </div>
-
-    <hr class="section-divider">
-
-    {# ── Climatisation ── #}
-    <div class="card form-section">
-      <h3>{{ icon('snowflake') }}Climatisation réversible <small style="font-weight:400">({{ config.CLIM.model }})</small></h3>
-      <div class="form-grid">
-
-        <div class="form-group">
-          <label>COP nominal</label>
-          <input type="number" id="nominal_cop" min="1" max="6" step="0.1"
-                 value="{{ config.CLIM.nominal_cop }}">
-          <span class="hint">Coefficient de performance estimé réel</span>
-        </div>
-
-        <div class="form-group">
-          <label>Température de confort minimum (°C)</label>
-          <input type="number" id="comfort_min_temp" min="-20" max="15" step="1"
-                 value="{{ config.CLIM.comfort_min_temp }}">
-          <span class="hint">En dessous, la clim chauffe insuffisamment</span>
-        </div>
-
-        <div class="form-group">
-          <label>Capacité nominale (kW)</label>
-          <input type="number" id="clim_capacity_kw" min="1" max="20" step="0.5"
-                 value="{{ config.CLIM.nominal_capacity_kw }}">
-        </div>
-
-      </div>
-    </div>
-
-    <hr class="section-divider">
-
-    {# ── Paramètres généraux ── #}
-    <div class="card form-section">
-      <h3>{{ icon('house') }}Paramètres généraux</h3>
-      <div class="form-grid">
-
-        <div class="form-group">
-          <label>Température cible intérieure (°C)</label>
-          <input type="number" id="target_temp" min="15" max="25" step="0.5"
-                 value="{{ config.TARGET_TEMP }}">
-        </div>
-
-        <div class="form-group">
-          <label>Surface à chauffer (m²)</label>
-          <input type="number" id="surface_m2" min="10" step="5"
-                 value="{{ config.SURFACE_M2 }}">
-        </div>
-
-        <div class="form-group">
-          <label>Intervalle de rafraîchissement (min)</label>
-          <input type="number" id="refresh_interval" min="5" max="120" step="5"
-                 value="{{ config.REFRESH_INTERVAL_MINUTES }}">
-        </div>
-
-        <div class="form-group">
-          <label>Début Heures Pleines (h)</label>
-          <input type="number" id="hp_start" min="0" max="23" step="1"
-                 value="{{ config.HP_START }}">
-        </div>
-
-        <div class="form-group">
-          <label>Fin Heures Pleines (h)</label>
-          <input type="number" id="hp_end" min="0" max="23" step="1"
-                 value="{{ config.HP_END }}">
-        </div>
-
-      </div>
-    </div>
-
-    <hr class="section-divider">
-
-    {# ── Apparence ── #}
-    <div class="card form-section">
-      <h3>{{ icon('palette') }}Apparence</h3>
-      {%- set _cur = config.UI.background_theme or ('aurora' if config.UI.get('background_animation', True) else 'none') %}
-      <p style="margin-bottom:0.75rem;font-size:0.85rem;color:var(--text-sub)">
-        Fond animé, sur ordinateur uniquement : jamais sur téléphone ni tablette, ni si le système demande de réduire les animations.
-        Braises quand le poêle tourne, halo rouge en Tempo rouge et étoile filante la nuit s'ajoutent à tous les thèmes.
-        Le thème s'applique et s'enregistre dès le clic.
-      </p>
-      <div class="bg-themes" role="radiogroup" aria-label="Thème du fond animé">
-        {% for key, name, desc in [
-          ('aurora',   'Aurore',          'Halos de couleur qui dérivent, teintés selon la situation.'),
-          ('sky',      'Ciel du jour',    "Aube, journée, crépuscule, nuit : soleil et lune suivent l'heure réelle."),
-          ('weather',  'Météo vivante',   'Pluie, neige, brume, nuages ou soleil : le temps qu\'il fait dehors.'),
-          ('thermal',  'Thermique',       'Bleu trop frais, vert confort, orange trop chaud : votre écart à la cible.'),
-          ('fireside', 'Coin du feu',     'Lueur qui vacille et braises en continu, même poêle éteint.'),
-          ('auto',     'Automatique',     'Coin du feu le soir poêle allumé, météo s\'il pleut ou neige, sinon ciel.'),
-          ('none',     'Aucun',           'Fond fixe. À choisir si la page devient lente.'),
-        ] %}
-        <label class="bg-theme">
-          <input type="radio" name="background_theme" value="{{ key }}" {% if _cur == key %}checked{% endif %}>
-          <span class="bg-theme-card">
-            <span class="bgp bgp-{{ key }}" aria-hidden="true"></span>
-            <span class="bg-theme-name">{{ name }}</span>
-            <span class="bg-theme-desc">{{ desc }}</span>
-          </span>
-        </label>
-        {% endfor %}
-      </div>
-      <div class="bg-theme-priority">
-        <span class="bgp bgp-tempo-red" aria-hidden="true"></span>
-        <span>
-          <span class="bg-theme-name" style="margin-top:0"><span class="dot dot-red" aria-hidden="true"></span>Jour rouge — prioritaire</span>
-          <span class="bg-theme-desc">Les jours Tempo rouge, remplace automatiquement le thème choisi (sauf « Aucun ») :
-            voiles cramoisis, étincelles, et gyrophare pendant les heures pleines, les plus chères.</span>
-        </span>
-      </div>
-    </div>
-
-    <hr class="section-divider">
-
-    {# ── Localisation ── #}
-    <div class="card form-section">
-      <h3>{{ icon('map-pin') }}Localisation</h3>
-      <div class="form-grid">
-
-        <div class="form-group">
-          <label>Ville</label>
-          <input type="text" id="city" value="{{ config.LOCATION.city }}">
-        </div>
-
-        <div class="form-group">
-          <label>Code postal</label>
-          <input type="text" id="postal_code" value="{{ config.LOCATION.postal_code }}">
-        </div>
-
-        <div class="form-group">
-          <label>IP du NAS</label>
-          <input type="text" id="nas_ip" value="{{ config.LOCATION.nas_ip }}">
-        </div>
-
-        <div class="form-group">
-          <label>Port NAS</label>
-          <input type="number" id="nas_port" min="1" max="65535"
-                 value="{{ config.LOCATION.nas_port }}">
-        </div>
-
-        <div class="form-group" style="grid-column: 1 / -1">
-          <label>URL publique (optionnel)</label>
-          <input type="text" id="public_url" placeholder="https://nas-jg.mywire.org:8443"
-                 value="{{ config.LOCATION.get('public_url', '') }}">
-          <span class="hint">Inclure le port si nécessaire. Utilisée dans les emails à la place de l'IP locale.</span>
-        </div>
-
-      </div>
-
-      <details class="advanced">
-        <summary>Paramètres avancés (Open-Meteo / fallback météo)</summary>
-        <div class="advanced-body">
-          <div class="form-grid">
-            <div class="form-group">
-              <label>Latitude</label>
-              <input type="number" id="latitude" step="0.0001"
-                     value="{{ config.LOCATION.latitude }}">
-            </div>
-            <div class="form-group">
-              <label>Longitude</label>
-              <input type="number" id="longitude" step="0.0001"
-                     value="{{ config.LOCATION.longitude }}">
-            </div>
-          </div>
-        </div>
-      </details>
-
-    </div>
-
-    <hr class="section-divider">
-
-    {# ── Stations de mesure (température extérieure) ── #}
-    <div class="card form-section">
-      <h3>{{ icon('radio-tower') }}Stations de mesure <small style="font-weight:400;font-size:0.8em">(température extérieure)</small></h3>
-      <div class="form-grid">
-
-        <div class="form-group">
-          <label>Infoclimat — clé d'API</label>
-          <input type="password" id="infoclimat_token"
-                 placeholder="{{ 'Déjà configuré — laisser vide pour conserver' if config.OBSERVATIONS.infoclimat_token else 'Coller la clé ici' }}">
-          <span class="hint">infoclimat.fr/opendata → Authentification</span>
-        </div>
-
-        <div class="form-group">
-          <label>Infoclimat — stations</label>
-          <input type="text" id="infoclimat_stations"
-                 value="{{ config.OBSERVATIONS.infoclimat_stations | join(', ') }}">
-          <span class="hint">Ex : ME113, 00089 — essayées en premier, par ordre de préférence</span>
-        </div>
-
-        <div class="form-group">
-          <label>Météo-France — Application ID</label>
-          <input type="password" id="meteofrance_application_id"
-                 placeholder="{{ 'Déjà configuré — laisser vide pour conserver' if config.OBSERVATIONS.meteofrance_application_id else 'Coller l’Application ID ici' }}">
-          <span class="hint">portail-api.meteofrance.fr → Mes applications (API « Données d'observation »)</span>
-        </div>
-
-        <div class="form-group">
-          <label>Météo-France — stations</label>
-          <input type="text" id="meteofrance_stations"
-                 value="{{ config.OBSERVATIONS.meteofrance_stations | join(', ') }}">
-          <span class="hint">Identifiants à 8 chiffres — secours si Infoclimat ne répond pas</span>
-        </div>
-
-        <div class="form-group">
-          <label>Météo-France — fin d'abonnement</label>
-          <input type="date" id="meteofrance_subscription_end"
-                 value="{{ config.OBSERVATIONS.get('meteofrance_subscription_end', '') }}">
-          <span class="hint">Rappel ntfy 30 j et 7 j avant — portail-api.meteofrance.fr → Mes API</span>
-        </div>
-
-        <div class="form-group">
-          <label>Âge max d'une mesure (min)</label>
-          <input type="number" id="observation_max_age" min="10" max="360"
-                 value="{{ config.OBSERVATIONS.max_age_minutes }}">
-          <span class="hint">Sans mesure plus récente : modèle Open-Meteo</span>
-        </div>
-
-      </div>
-    </div>
-
-    <hr class="section-divider">
-
-    {# ── Tarifs EDF Tempo ── #}
-    <div class="card form-section">
-      <h3>{{ icon('zap') }}Tarifs EDF Tempo (€/kWh)</h3>
-      <div class="form-grid">
-
-        <div class="form-group">
-          <label><span class="dot dot-blue" aria-hidden="true"></span>Bleu HP</label>
-          <input type="number" id="blue_hp" step="0.0001"
-                 value="{{ config.TEMPO_PRICES.BLUE.HP }}">
-        </div>
-        <div class="form-group">
-          <label><span class="dot dot-blue" aria-hidden="true"></span>Bleu HC</label>
-          <input type="number" id="blue_hc" step="0.0001"
-                 value="{{ config.TEMPO_PRICES.BLUE.HC }}">
-        </div>
-
-        <div class="form-group">
-          <label><span class="dot dot-white" aria-hidden="true"></span>Blanc HP</label>
-          <input type="number" id="white_hp" step="0.0001"
-                 value="{{ config.TEMPO_PRICES.WHITE.HP }}">
-        </div>
-        <div class="form-group">
-          <label><span class="dot dot-white" aria-hidden="true"></span>Blanc HC</label>
-          <input type="number" id="white_hc" step="0.0001"
-                 value="{{ config.TEMPO_PRICES.WHITE.HC }}">
-        </div>
-
-        <div class="form-group">
-          <label><span class="dot dot-red" aria-hidden="true"></span>Rouge HP</label>
-          <input type="number" id="red_hp" step="0.0001"
-                 value="{{ config.TEMPO_PRICES.RED.HP }}">
-        </div>
-        <div class="form-group">
-          <label><span class="dot dot-red" aria-hidden="true"></span>Rouge HC</label>
-          <input type="number" id="red_hc" step="0.0001"
-                 value="{{ config.TEMPO_PRICES.RED.HC }}">
-        </div>
-
-      </div>
-    </div>
-
-    <hr class="section-divider">
-
-    {# ── Notifications email ── #}
-    <div class="card form-section">
-      <h3>{{ icon('mail') }}Notifications email</h3>
-
-      <div style="display:flex; align-items:center; gap:0.75rem; margin-bottom:1rem">
-        <input type="checkbox" id="email_enabled" style="width:1.1rem;height:1.1rem;accent-color:var(--blue);cursor:pointer"
-               {% if config.EMAIL.enabled %}checked{% endif %}>
-        <label for="email_enabled" style="font-size:0.9rem;cursor:pointer">
-          Activer les notifications email quotidiennes
-        </label>
-      </div>
-
-      <div class="form-grid">
-
-        <div class="form-group">
-          <label>Adresse expéditrice (From)</label>
-          <input type="email" id="email_sender" value="{{ config.EMAIL.sender }}">
-          <span class="hint">Adresse affichée dans le mail reçu</span>
-        </div>
-
-        <div class="form-group">
-          <label>Login SMTP</label>
-          <input type="text" id="smtp_login" value="{{ config.EMAIL.smtp_login|default('') }}">
-          <span class="hint">Si différent de l'expéditeur (ex: Brevo). Laisser vide pour Gmail.</span>
-        </div>
-
-        <div class="form-group">
-          <label>Mot de passe d'application</label>
-          <input type="password" id="app_password"
-                 placeholder="{{ 'Déjà configuré — laisser vide pour conserver' if config.EMAIL.app_password and config.EMAIL.app_password != 'REMPLACER_PAR_MOT_DE_PASSE_APP' else 'Coller le mot de passe ici' }}">
-          <span class="hint">myaccount.google.com → Sécurité → Mots de passe d'application</span>
-        </div>
-
-        <div class="form-group">
-          <label>Destinataires (séparés par une virgule)</label>
-          <input type="text" id="recipients" value="{{ config.EMAIL.recipients | join(', ') }}">
-        </div>
-
-        <div class="form-group">
-          <label>Heure d'envoi</label>
-          <input type="time" id="notify_time"
-                 value="{{ '%02d:%02d'|format(config.EMAIL.notify_hour|default(20), config.EMAIL.notify_minute|default(0)) }}">
-          <span class="hint">Le mail sera envoyé chaque jour à cette heure</span>
-        </div>
-
-        <div class="form-group">
-          <label>Serveur SMTP</label>
-          <input type="text" id="smtp_host" value="{{ config.EMAIL.smtp_host }}">
-        </div>
-
-        <div class="form-group">
-          <label>Port SMTP</label>
-          <input type="number" id="smtp_port" min="1" max="65535"
-                 value="{{ config.EMAIL.smtp_port }}">
-        </div>
-
-      </div>
-
-      <div style="margin-top:1rem">
-        <button type="button" class="btn-back" onclick="testNotify()" id="btn-test-notify">
-          {{ icon('send') }}Envoyer un mail test maintenant
-        </button>
-      </div>
-
-    </div>
-
-    <hr class="section-divider">
-
-    {# ── Home Assistant ── #}
-    <div class="card form-section">
-      <h3>{{ icon('house') }}Home Assistant <small style="font-weight:400;font-size:0.8em">(optionnel)</small></h3>
-
-      <div style="display:flex; align-items:center; gap:0.75rem; margin-bottom:1rem">
-        <input type="checkbox" id="ha_enabled" style="width:1.1rem;height:1.1rem;accent-color:var(--blue);cursor:pointer"
-               {% if config.HOME_ASSISTANT.enabled %}checked{% endif %}>
-        <label for="ha_enabled" style="font-size:0.9rem;cursor:pointer">
-          Activer l'intégration Home Assistant
-        </label>
-      </div>
-
-      <div class="form-grid">
-
-        <div class="form-group">
-          <label>URL Home Assistant</label>
-          <input type="text" id="ha_url" value="{{ config.HOME_ASSISTANT.url }}">
-          <span class="hint">Ex : http://192.168.1.2:8123</span>
-        </div>
-
-        <div class="form-group">
-          <label>Token d'accès longue durée</label>
-          <input type="password" id="ha_token"
-                 placeholder="{{ 'Déjà configuré — laisser vide pour conserver' if config.HOME_ASSISTANT.token else 'Coller le token ici' }}">
-          <span class="hint">HA → Profil → Tokens d'accès longue durée</span>
-        </div>
-
-        <div class="form-group">
-          <label>Entity ID du poêle</label>
-          <input type="text" id="ha_entity_id" value="{{ config.HOME_ASSISTANT.poele_entity_id }}">
-          <span class="hint">Ex : climate.edilkamin_climate</span>
-        </div>
-
-        <div class="form-group">
-          <label>Entity ID de la clim (Sensibo)</label>
-          <input type="text" id="ha_clim_entity_id" value="{{ config.HOME_ASSISTANT.get('clim_entity_id', '') }}">
-          <span class="hint">Ex : climate.clim_est — laisser vide si pas de clim pilotée</span>
-        </div>
-
-      </div>
-
-      <div style="margin-top:1rem; display:flex; gap:0.75rem; flex-wrap:wrap">
-        <button type="button" class="btn-back" onclick="haControl('turn_on')" id="btn-ha-on">
-          {{ icon('flame') }}Allumer le poêle
-        </button>
-        <button type="button" class="btn-back" onclick="haControl('turn_off')" id="btn-ha-off">
-          {{ icon('power') }}Éteindre le poêle
-        </button>
-        <button type="button" class="btn-back" onclick="climControl('turn_on')" id="btn-clim-on">
-          {{ icon('snowflake') }}Allumer la clim
-        </button>
-        <button type="button" class="btn-back" onclick="climControl('turn_off')" id="btn-clim-off">
-          {{ icon('power') }}Éteindre la clim
-        </button>
-      </div>
-
-    </div>
-
-    <hr class="section-divider">
+  {# Onglets : simple regroupement visuel. Tous les champs restent dans la page et « Enregistrer » les envoie tous. #}
+  <div class="cfg">
+  <nav class="cfg-tabs" role="tablist" aria-label="Rubriques de la configuration">
+    {% for key, label, ic in [
+      ('chauffage', 'Chauffage', 'flame'),
+      ('radiateurs', 'Radiateurs', 'zap'),
+      ('electricite', 'Électricité', 'plug'),
+      ('connexions', 'Connexions', 'radio-tower'),
+      ('compte', 'Compte', 'lock'),
+    ] %}
+    <button type="button" role="tab" class="cfg-tab" id="cfg-tab-{{ key }}" data-tab="{{ key }}"
+            aria-controls="cfg-panel-{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}">{{ icon(ic) }}{{ label }}<span class="cfg-tab-dot" aria-hidden="true"></span></button>
+    {% endfor %}
+  </nav>
+
+  {# ════════════════════════ Chauffage ════════════════════════ #}
+  <section class="cfg-panel" id="cfg-panel-chauffage" role="tabpanel" aria-labelledby="cfg-tab-chauffage">
 
     {# ── Thermostat ── #}
     <div class="card form-section">
       <h3>{{ icon('thermometer') }}Thermostat automatique</h3>
-      <div class="form-grid">
 
+      <h4 class="cfg-sub">Seuils</h4>
+      <div class="form-grid">
         <div class="form-group">
           <label>Seuil d'allumage (°C)</label>
           <input type="number" id="thermostat_temp_on" min="10" max="25" step="0.1"
                  value="{{ config.THERMOSTAT.temp_on }}">
           <span class="hint">Allumage si temp intérieure &lt; cette valeur</span>
         </div>
-
         <div class="form-group">
           <label>Seuil d'extinction (°C)</label>
           <input type="number" id="thermostat_temp_off" min="10" max="30" step="0.1"
                  value="{{ config.THERMOSTAT.temp_off }}">
           <span class="hint">Extinction si temp intérieure ≥ cette valeur</span>
         </div>
-
-        <div class="form-group">
-          <label>Durée minimale ON poêle (min)</label>
-          <input type="number" id="thermostat_min_on" min="0" max="240" step="5"
-                 value="{{ config.THERMOSTAT.min_on_minutes }}">
-          <span class="hint">Durée min avant extinction sur seuil temp (poêle)</span>
-        </div>
-
-        <div class="form-group">
-          <label>Durée minimale ON clim (min)</label>
-          <input type="number" id="thermostat_min_on_clim" min="0" max="120" step="5"
-                 value="{{ config.THERMOSTAT.get('min_on_minutes_clim', 15) }}">
-          <span class="hint">Durée min avant extinction sur seuil temp (clim)</span>
-        </div>
-
-        <div class="form-group">
-          <label>Grâce fin de plage (min)</label>
-          <input type="number" id="thermostat_grace" min="0" max="120" step="5"
-                 value="{{ config.THERMOSTAT.end_of_schedule_grace_minutes }}">
-          <span class="hint">Durée min ON avant extinction en fin de plage</span>
-        </div>
-
-        <div class="form-group">
-          <label>Suspension après extinction manuelle (h)</label>
-          <input type="number" id="thermostat_suspend_hours" min="0" max="24" step="0.5"
-                 value="{{ config.THERMOSTAT.manual_off_suspend_hours }}">
-          <span class="hint">Le thermostat ne rallume pas pendant cette durée</span>
-        </div>
-
-        <div class="form-group">
-          <label>Marche max sans sonde (h)</label>
-          <input type="number" id="thermostat_max_on_no_sensor" min="0" max="12" step="0.5"
-                 value="{{ config.THERMOSTAT.get('max_on_hours_without_sensor', 3) }}">
-          <span class="hint">Extinction de sécurité si la sonde reste muette (0 = désactivé)</span>
-        </div>
-
-        <div class="form-group">
-          <label>Marge de surchauffe (°C)</label>
-          <input type="number" id="thermostat_overheat_margin" min="0.5" max="5" step="0.1"
-                 value="{{ config.THERMOSTAT.get('overheat_margin', 1.5) }}">
-          <span class="hint">Extinction immédiate si temp ≥ seuil d'extinction + marge, même avant la durée min</span>
-        </div>
-
       </div>
 
-      <hr class="section-divider" style="margin:1rem 0">
-
-      <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:0.75rem">
-        <input type="checkbox" id="thermostat_use_felt" style="width:1.1rem;height:1.1rem;accent-color:var(--blue);cursor:pointer"
-               {% if config.THERMOSTAT.use_felt_temperature %}checked{% endif %}>
-        <label for="thermostat_use_felt" style="font-size:0.9rem;cursor:pointer">
-          Utiliser la température ressentie (correction humidité)
-        </label>
-      </div>
-
-      <div class="form-grid">
-        <div class="form-group">
-          <label>Humidité de référence (%)</label>
-          <input type="number" id="thermostat_humidity_ref" min="20" max="80" step="1"
-                 value="{{ config.THERMOSTAT.humidity_reference }}">
-          <span class="hint">Humidité "neutre" (aucune correction)</span>
-        </div>
-        <div class="form-group">
-          <label>Facteur de correction (°C / %)</label>
-          <input type="number" id="thermostat_humidity_factor" min="0" max="0.2" step="0.01"
-                 value="{{ config.THERMOSTAT.humidity_correction_factor }}">
-          <span class="hint">Ex: 0.05 → 1°C de correction pour 20% d'écart</span>
-        </div>
-      </div>
-
-      <hr class="section-divider" style="margin:1rem 0">
-
-      <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:0.75rem">
-        <input type="checkbox" id="thermostat_presence_enabled" style="width:1.1rem;height:1.1rem;accent-color:var(--blue);cursor:pointer"
-               {% if config.THERMOSTAT.presence_enabled %}checked{% endif %}>
-        <label for="thermostat_presence_enabled" style="font-size:0.9rem;cursor:pointer">
-          Activer la détection de présence (mode absent)
-        </label>
-      </div>
-      <p style="font-size:0.78rem;color:var(--text-sub);margin:0 0 0.75rem">
-        Si activé, le thermostat s'éteint quand tout le monde est absent et reprend au retour.
-      </p>
-      <div class="form-grid">
-        <div class="form-group">
-          <label>Entité personne 1 (HA)</label>
-          <input type="text" id="presence_person_1" placeholder="person.prenom"
-                 value="{{ config.THERMOSTAT.person_entities[0] if config.THERMOSTAT.person_entities|length > 0 else '' }}">
-          <span class="hint">Ex : person.jean_gabriel</span>
-        </div>
-        <div class="form-group">
-          <label>Entité personne 2 (HA)</label>
-          <input type="text" id="presence_person_2" placeholder="person.prenom"
-                 value="{{ config.THERMOSTAT.person_entities[1] if config.THERMOSTAT.person_entities|length > 1 else '' }}">
-          <span class="hint">Laisser vide si une seule personne</span>
-        </div>
-      </div>
-
-      <div class="form-grid" style="margin-top:0.75rem">
-        <div class="form-group">
-          <label>Zone de proximité HA</label>
-          <input type="text" id="nearby_zone_name" placeholder="nearby"
-                 value="{{ config.THERMOSTAT.get('nearby_zone_name', 'nearby') }}">
-          <span class="hint">Slug de la zone HA (ex : nearby). Laisser vide pour désactiver.</span>
-        </div>
-        <div class="form-group">
-          <label>Pas d'allumage après (heure)</label>
-          <input type="number" id="nearby_no_ignition_after" min="0" max="23"
-                 value="{{ config.THERMOSTAT.get('nearby_no_ignition_after', 20) }}">
-          <span class="hint">Si tout le monde est en zone proximité après cette heure, pas d'allumage.</span>
-        </div>
-        <div class="form-group">
-          <label>Grâce proximité (minutes)</label>
-          <input type="number" id="nearby_grace_minutes" min="0" max="120"
-                 value="{{ config.THERMOSTAT.get('nearby_grace_minutes', 20) }}">
-          <span class="hint">Délai avant extinction si zone proximité + restriction horaire active.</span>
-        </div>
-        <div class="form-group">
-          <label>Grâce absence (minutes)</label>
-          <input type="number" id="away_grace_minutes" min="0" max="30"
-                 value="{{ config.THERMOSTAT.get('away_grace_minutes', 5) }}">
-          <span class="hint">Délai avant extinction si tout le monde hors zone. Évite les faux positifs GPS.</span>
-        </div>
-        <div class="form-group">
-          <label>Alerte traqueur figé (heures)</label>
-          <input type="number" id="tracker_stale_hours" min="0" max="48" step="0.5"
-                 value="{{ config.THERMOSTAT.get('tracker_stale_hours', 3) }}">
-          <span class="hint">Notification ntfy si un téléphone n'envoie plus de position depuis ce délai. 0 = désactivé.</span>
-        </div>
-      </div>
-
-      <p style="font-size:0.82rem;color:var(--text-sub);margin:1rem 0 0.5rem">Plages horaires d'allumage automatique</p>
-      <div style="display:grid;grid-template-columns:5.5rem repeat(3, minmax(0, 1fr));gap:0.5rem 0.75rem;align-items:center">
-        <span style="font-size:0.75rem;color:var(--text-sub)">Jour</span>
-        <span style="font-size:0.75rem;color:var(--text-sub)">Début</span>
-        <span style="font-size:0.75rem;color:var(--text-sub)">Fin</span>
-        <span style="font-size:0.75rem;color:var(--text-sub)" title="Heure à laquelle la consigne d'allumage doit être atteinte (démarrage optimisé). Vide = début + 45 min.">Confort</span>
+      <h4 class="cfg-sub">Plages horaires d'allumage automatique</h4>
+      <div class="cfg-schedule">
+        <span class="cfg-schedule-head">Jour</span>
+        <span class="cfg-schedule-head">Début</span>
+        <span class="cfg-schedule-head">Fin</span>
+        <span class="cfg-schedule-head" title="Heure à laquelle la consigne d'allumage doit être atteinte (démarrage optimisé). Vide = début + 45 min.">Confort</span>
         {% set days = [('mon','Lundi'),('tue','Mardi'),('wed','Mercredi'),('thu','Jeudi'),('fri','Vendredi'),('sat','Samedi'),('sun','Dimanche')] %}
         {% for key, label in days %}
-        <span style="font-size:0.88rem">{{ label }}</span>
+        <span class="cfg-schedule-day">{{ label }}</span>
         <input type="time" id="sched_{{ key }}_start"
-               value="{{ config.THERMOSTAT.schedule[key].start }}"
-               style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:0.4rem 0.6rem;font-size:0.9rem">
+               value="{{ config.THERMOSTAT.schedule[key].start }}" aria-label="Début {{ label }}">
         <input type="time" id="sched_{{ key }}_end"
-               value="{{ config.THERMOSTAT.schedule[key].end }}"
-               style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:0.4rem 0.6rem;font-size:0.9rem">
+               value="{{ config.THERMOSTAT.schedule[key].end }}" aria-label="Fin {{ label }}">
         <input type="time" id="sched_{{ key }}_comfort"
                value="{{ config.THERMOSTAT.schedule[key].get('comfort', '') }}"
-               aria-label="Heure de confort {{ label }}"
-               style="background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:0.4rem 0.6rem;font-size:0.9rem">
+               aria-label="Heure de confort {{ label }}">
         {% endfor %}
       </div>
-      <p class="hint" style="font-size:0.75rem;color:var(--text-sub);opacity:0.7;margin:0.5rem 0 0">
+      <p class="hint cfg-note">
         Confort : heure à laquelle la température d'allumage doit être atteinte (démarrage optimisé).
         Vide = début + 45 min. Égale au début = pas de démarrage optimisé ce jour-là.
       </p>
 
       {% set _os = config.THERMOSTAT.get('optimal_start') or {} %}
-      <p style="font-size:0.82rem;color:var(--text-sub);margin:1.25rem 0 0.5rem">Démarrage optimisé</p>
+      <h4 class="cfg-sub">Démarrage optimisé</h4>
       <div class="form-grid">
         <div class="form-group">
           <label for="optimal_start_mode">Mode</label>
@@ -768,65 +314,400 @@
         </div>
       </div>
 
+      <details class="advanced">
+        <summary>Durées et sécurités</summary>
+        <div class="advanced-body">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Durée minimale ON poêle (min)</label>
+              <input type="number" id="thermostat_min_on" min="0" max="240" step="5"
+                     value="{{ config.THERMOSTAT.min_on_minutes }}">
+              <span class="hint">Durée min avant extinction sur seuil temp (poêle)</span>
+            </div>
+            <div class="form-group">
+              <label>Durée minimale ON clim (min)</label>
+              <input type="number" id="thermostat_min_on_clim" min="0" max="120" step="5"
+                     value="{{ config.THERMOSTAT.get('min_on_minutes_clim', 15) }}">
+              <span class="hint">Durée min avant extinction sur seuil temp (clim)</span>
+            </div>
+            <div class="form-group">
+              <label>Grâce fin de plage (min)</label>
+              <input type="number" id="thermostat_grace" min="0" max="120" step="5"
+                     value="{{ config.THERMOSTAT.end_of_schedule_grace_minutes }}">
+              <span class="hint">Durée min ON avant extinction en fin de plage</span>
+            </div>
+            <div class="form-group">
+              <label>Suspension après extinction manuelle (h)</label>
+              <input type="number" id="thermostat_suspend_hours" min="0" max="24" step="0.5"
+                     value="{{ config.THERMOSTAT.manual_off_suspend_hours }}">
+              <span class="hint">Le thermostat ne rallume pas pendant cette durée</span>
+            </div>
+            <div class="form-group">
+              <label>Marche max sans sonde (h)</label>
+              <input type="number" id="thermostat_max_on_no_sensor" min="0" max="12" step="0.5"
+                     value="{{ config.THERMOSTAT.get('max_on_hours_without_sensor', 3) }}">
+              <span class="hint">Extinction de sécurité si la sonde reste muette (0 = désactivé)</span>
+            </div>
+            <div class="form-group">
+              <label>Marge de surchauffe (°C)</label>
+              <input type="number" id="thermostat_overheat_margin" min="0.5" max="5" step="0.1"
+                     value="{{ config.THERMOSTAT.get('overheat_margin', 1.5) }}">
+              <span class="hint">Extinction immédiate si temp ≥ seuil d'extinction + marge, même avant la durée min</span>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <details class="advanced">
+        <summary>Température ressentie (correction humidité)</summary>
+        <div class="advanced-body">
+          <div class="cfg-check">
+            <input type="checkbox" id="thermostat_use_felt"
+                   {% if config.THERMOSTAT.use_felt_temperature %}checked{% endif %}>
+            <label for="thermostat_use_felt">Utiliser la température ressentie (correction humidité)</label>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Humidité de référence (%)</label>
+              <input type="number" id="thermostat_humidity_ref" min="20" max="80" step="1"
+                     value="{{ config.THERMOSTAT.humidity_reference }}">
+              <span class="hint">Humidité "neutre" (aucune correction)</span>
+            </div>
+            <div class="form-group">
+              <label>Facteur de correction (°C / %)</label>
+              <input type="number" id="thermostat_humidity_factor" min="0" max="0.2" step="0.01"
+                     value="{{ config.THERMOSTAT.humidity_correction_factor }}">
+              <span class="hint">Ex: 0.05 → 1°C de correction pour 20% d'écart</span>
+            </div>
+          </div>
+        </div>
+      </details>
     </div>
 
-    <hr class="section-divider">
-
-    {# ── Notifications Ntfy ── #}
+    {# ── Présence ── #}
     <div class="card form-section">
-      <h3>{{ icon('bell') }}Notifications push <small style="font-weight:400;font-size:0.8em">(Ntfy — optionnel)</small></h3>
-
-      <div style="display:flex; align-items:center; gap:0.75rem; margin-bottom:1rem">
-        <input type="checkbox" id="ntfy_enabled" style="width:1.1rem;height:1.1rem;accent-color:var(--blue);cursor:pointer"
-               {% if config.NTFY.enabled %}checked{% endif %}>
-        <label for="ntfy_enabled" style="font-size:0.9rem;cursor:pointer">
-          Activer les notifications push (allumage / extinction poêle)
-        </label>
+      <h3>{{ icon('map-pin') }}Présence (mode absent)</h3>
+      <div class="cfg-check">
+        <input type="checkbox" id="thermostat_presence_enabled"
+               {% if config.THERMOSTAT.presence_enabled %}checked{% endif %}>
+        <label for="thermostat_presence_enabled">Activer la détection de présence (mode absent)</label>
       </div>
-
+      <p class="hint cfg-intro">Si activé, le thermostat s'éteint quand tout le monde est absent et reprend au retour.</p>
       <div class="form-grid">
         <div class="form-group">
-          <label>URL du serveur Ntfy</label>
-          <input type="text" id="ntfy_url" value="{{ config.NTFY.url }}">
-          <span class="hint">Ex : https://ntfy-jg.mywire.org:8088</span>
+          <label>Entité personne 1 (HA)</label>
+          <input type="text" id="presence_person_1" placeholder="person.prenom"
+                 value="{{ config.THERMOSTAT.person_entities[0] if config.THERMOSTAT.person_entities|length > 0 else '' }}">
+          <span class="hint">Ex : person.jean_gabriel</span>
         </div>
         <div class="form-group">
-          <label>Topic</label>
-          <input type="text" id="ntfy_topic" value="{{ config.NTFY.topic }}">
-          <span class="hint">Ex : heating-advisor</span>
-        </div>
-        <div class="form-group">
-          <label>Token d'accès</label>
-          <input type="password" id="ntfy_token"
-                 placeholder="{{ 'Déjà configuré — laisser vide pour conserver' if config.NTFY.token else 'Coller le token ici' }}">
-          <span class="hint">Généré avec : ntfy token add &lt;utilisateur&gt;</span>
+          <label>Entité personne 2 (HA)</label>
+          <input type="text" id="presence_person_2" placeholder="person.prenom"
+                 value="{{ config.THERMOSTAT.person_entities[1] if config.THERMOSTAT.person_entities|length > 1 else '' }}">
+          <span class="hint">Laisser vide si une seule personne</span>
         </div>
       </div>
 
-      <div style="margin-top:1rem">
-        <button type="button" class="btn-back" onclick="testNtfy()" id="btn-test-ntfy">
-          {{ icon('bell') }}Envoyer une notification test
-        </button>
+      <details class="advanced">
+        <summary>Zone de proximité, délais et traqueurs</summary>
+        <div class="advanced-body">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Zone de proximité HA</label>
+              <input type="text" id="nearby_zone_name" placeholder="nearby"
+                     value="{{ config.THERMOSTAT.get('nearby_zone_name', 'nearby') }}">
+              <span class="hint">Slug de la zone HA (ex : nearby). Laisser vide pour désactiver.</span>
+            </div>
+            <div class="form-group">
+              <label>Pas d'allumage après (heure)</label>
+              <input type="number" id="nearby_no_ignition_after" min="0" max="23"
+                     value="{{ config.THERMOSTAT.get('nearby_no_ignition_after', 20) }}">
+              <span class="hint">Si tout le monde est en zone proximité après cette heure, pas d'allumage.</span>
+            </div>
+            <div class="form-group">
+              <label>Grâce proximité (minutes)</label>
+              <input type="number" id="nearby_grace_minutes" min="0" max="120"
+                     value="{{ config.THERMOSTAT.get('nearby_grace_minutes', 20) }}">
+              <span class="hint">Délai avant extinction si zone proximité + restriction horaire active.</span>
+            </div>
+            <div class="form-group">
+              <label>Grâce absence (minutes)</label>
+              <input type="number" id="away_grace_minutes" min="0" max="30"
+                     value="{{ config.THERMOSTAT.get('away_grace_minutes', 5) }}">
+              <span class="hint">Délai avant extinction si tout le monde hors zone. Évite les faux positifs GPS.</span>
+            </div>
+            <div class="form-group">
+              <label>Alerte traqueur figé (heures)</label>
+              <input type="number" id="tracker_stale_hours" min="0" max="48" step="0.5"
+                     value="{{ config.THERMOSTAT.get('tracker_stale_hours', 3) }}">
+              <span class="hint">Notification ntfy si un téléphone n'envoie plus de position depuis ce délai. 0 = désactivé.</span>
+            </div>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    {# ── Logement ── #}
+    <div class="card form-section">
+      <h3>{{ icon('house') }}Logement</h3>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Température cible intérieure (°C)</label>
+          <input type="number" id="target_temp" min="15" max="25" step="0.5"
+                 value="{{ config.TARGET_TEMP }}">
+        </div>
+        <div class="form-group">
+          <label>Surface à chauffer (m²)</label>
+          <input type="number" id="surface_m2" min="10" step="5"
+                 value="{{ config.SURFACE_M2 }}">
+        </div>
       </div>
     </div>
 
-    <hr class="section-divider">
+    {# ── Poêle à granulés ── #}
+    <div class="card form-section">
+      <h3>{{ icon('flame') }}Poêle à granulés</h3>
+
+      <h4 class="cfg-sub">Dernière livraison</h4>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Nombre de sacs</label>
+          <input type="number" id="nb_sacs" min="1" step="1"
+                 value="{{ purchase.nb_sacs if purchase.nb_sacs else 72 }}"
+                 oninput="calcPoele()">
+        </div>
+        <div class="form-group">
+          <label>Prix total livraison (€)</label>
+          <input type="number" id="prix_livraison" min="0" step="0.01"
+                 value="{{ purchase.prix_livraison if purchase.prix_livraison else '457.20' }}"
+                 oninput="calcPoele()">
+        </div>
+        <div class="form-group">
+          <label>Poids par sac (kg)</label>
+          <input type="number" id="poids_sac" min="1" step="0.5"
+                 value="{{ purchase.poids_sac if purchase.poids_sac else 15 }}"
+                 oninput="calcPoele()">
+        </div>
+        <div class="form-group">
+          <label>Prix calculé (€/kg)</label>
+          <div class="computed-value" id="pellet_price_display">
+            {{ "%.4f"|format(config.POELE.pellet_price_per_kg) }}
+          </div>
+          <span class="hint">= prix livraison ÷ (nb sacs × poids sac)</span>
+        </div>
+      </div>
+
+      <h4 class="cfg-sub">Consommation et appareil</h4>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Durée d'un sac (heures)</label>
+          <input type="number" id="hours_per_bag" min="1" max="50" step="0.5"
+                 value="{{ purchase.hours_per_bag if purchase.hours_per_bag else (config.POELE.poids_sac_default | default(15) / config.POELE.consumption_kg_per_hour) | round(1) }}"
+                 oninput="calcPoele()">
+          <span class="hint">Durée réelle observée (ex: 14h pour un sac de 15 kg)</span>
+        </div>
+        <div class="form-group">
+          <label>Consommation calculée (kg/h)</label>
+          <div class="computed-value" id="consumption_display">
+            {{ "%.2f"|format(config.POELE.consumption_kg_per_hour) }}
+          </div>
+          <span class="hint">= poids sac ÷ durée sac</span>
+        </div>
+        <div class="form-group">
+          <label>Rendement (%)</label>
+          <input type="number" id="efficiency" min="50" max="100" step="1"
+                 value="{{ (config.POELE.efficiency * 100)|int }}">
+        </div>
+        <div class="form-group">
+          <label>Puissance thermique (kW)</label>
+          <input type="number" id="poele_thermal_output_kw" min="1" step="0.5"
+                 value="{{ config.POELE.thermal_output_kw }}">
+        </div>
+      </div>
+    </div>
+
+    {# ── Climatisation ── #}
+    <div class="card form-section">
+      <h3>{{ icon('snowflake') }}Climatisation réversible <small style="font-weight:400">({{ config.CLIM.model }})</small></h3>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>COP nominal</label>
+          <input type="number" id="nominal_cop" min="1" max="6" step="0.1"
+                 value="{{ config.CLIM.nominal_cop }}">
+          <span class="hint">Coefficient de performance estimé réel</span>
+        </div>
+        <div class="form-group">
+          <label>Température de confort minimum (°C)</label>
+          <input type="number" id="comfort_min_temp" min="-20" max="15" step="1"
+                 value="{{ config.CLIM.comfort_min_temp }}">
+          <span class="hint">En dessous, la clim chauffe insuffisamment</span>
+        </div>
+        <div class="form-group">
+          <label>Capacité nominale (kW)</label>
+          <input type="number" id="clim_capacity_kw" min="1" max="20" step="0.5"
+                 value="{{ config.CLIM.nominal_capacity_kw }}">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {# ════════════════════════ Radiateurs ════════════════════════ #}
+  <section class="cfg-panel" id="cfg-panel-radiateurs" role="tabpanel" aria-labelledby="cfg-tab-radiateurs" hidden>
+    <div class="card form-section">
+      <h3><span class="dot dot-red" aria-hidden="true"></span>Radiateurs — Jours Tempo Rouge</h3>
+
+      <div class="cfg-check">
+        <input type="checkbox" id="radiateurs_enabled"
+               {% if config.RADIATEURS_TEMPO_ROUGE.enabled %}checked{% endif %}>
+        <label for="radiateurs_enabled">Éteindre automatiquement les radiateurs pendant les HP des jours rouges</label>
+      </div>
+      <p class="hint cfg-intro">Jour Tempo ROUGE : extinction à 6h (puis vérification toutes les 50 min jusqu'à 22h), rallumage à l'horaire de reprise de chaque radiateur, ou au premier jour bleu ou blanc.</p>
+
+      <div class="cfg-legend">
+        <span><b>Case cochée</b> : radiateur piloté (extinction les jours rouges, boutons du panneau Contrôles). Décochée : consommation suivie seulement, l'appli n'y touche jamais.</span>
+        <span><b>Compteur d'énergie</b> (entité <code>sensor.*</code> en Wh ou kWh du radiateur dans Home Assistant) : consommation réelle au tarif du moment ; « Détecter » le cherche parmi les entités de l'appareil du radiateur. Sans compteur, le coût est estimé à la puissance (kW) pendant la chauffe.</span>
+      </div>
+
+      <div id="radiateurs_list">
+        {% for r in config.RADIATEURS_TEMPO_ROUGE.entities %}
+        {% set entity_id = r.entity_id if r is mapping else r %}
+        {% set rad_name = r.name if r is mapping else '' %}
+        {% set rad_enabled = r.enabled if r is mapping else True %}
+        {% set rad_power = (r.power_kw if r is mapping and r.power_kw else config.RADIATEURS_TEMPO_ROUGE.get('default_power_kw', 2.0)) %}
+        {% set rad_energy = (r.energy_entity_id or '') if r is mapping else '' %}
+        {% set rad_resume = (r.resume_at or '') if r is mapping else '' %}
+        <div class="radiateur-row">
+          <div class="rad-line">
+            <input type="checkbox" class="radiateur-enabled"
+                   {% if rad_enabled %}checked{% endif %}
+                   title="Piloter ce radiateur : extinction les jours rouges et boutons du panneau Contrôles. Décoché : consommation suivie seulement"
+                   aria-label="Piloter ce radiateur">
+            <input type="text" class="radiateur-name" value="{{ rad_name }}"
+                   placeholder="Nom (ex : Salon)" aria-label="Nom du radiateur">
+            <input type="text" class="radiateur-entity" value="{{ entity_id }}"
+                   placeholder="climate.radiateur_salon" aria-label="Entité Home Assistant">
+            <button type="button" class="rad-remove" onclick="removeRadiateur(this)"
+                    title="Supprimer" aria-label="Supprimer ce radiateur">✕</button>
+          </div>
+          <div class="rad-line rad-details">
+            <label class="rad-field">
+              Puissance
+              <input type="number" class="radiateur-power" value="{{ rad_power }}" min="0.1" max="10" step="0.1"
+                     title="Puissance (kW)" aria-label="Puissance (kW)">
+              kW
+            </label>
+            {% set device_kw = device_powers.get(entity_id) %}
+            {% if device_kw and (device_kw - rad_power|float)|abs >= 0.05 %}
+            <span class="radiateur-power-mismatch" style="color:var(--red)"
+                  title="Puissance nominale lue sur l'appareil Atlantic : c'est elle qui sert aux calculs">⚠ l'appareil annonce {{ '%g' % device_kw }} kW</span>
+            {% endif %}
+            <label class="radiateur-resume-wrap rad-field"
+                   title="Jour rouge : quand rallumer ce radiateur après son extinction de 6h">
+              Reprise
+              <select class="radiateur-resume-mode" onchange="toggleResume(this)" aria-label="Reprise après un jour rouge">
+                <option value="day" {% if not rad_resume %}selected{% endif %}>au jour bleu ou blanc</option>
+                <option value="time" {% if rad_resume %}selected{% endif %}>à heure fixe</option>
+              </select>
+              <input type="time" class="radiateur-resume" value="{{ rad_resume or '22:00' }}"
+                     style="{% if not rad_resume %}display:none{% endif %}" aria-label="Horaire de reprise">
+            </label>
+          </div>
+          <div class="rad-line rad-details">
+            <input type="text" class="radiateur-energy" value="{{ rad_energy }}"
+                   placeholder="Compteur d'énergie (facultatif) : sensor.…_electric_energy_consumption" aria-label="Compteur d'énergie Home Assistant">
+            <button type="button" class="radiateur-detect" onclick="detectEnergy(this)"
+                    title="Chercher dans Home Assistant le compteur d'énergie de ce radiateur">Détecter</button>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <button type="button" class="rad-add" onclick="addRadiateur()">+ Ajouter un radiateur</button>
+    </div>
+  </section>
+
+  {# ════════════════════════ Électricité ════════════════════════ #}
+  <section class="cfg-panel" id="cfg-panel-electricite" role="tabpanel" aria-labelledby="cfg-tab-electricite" hidden>
+
+    {# ── Tarifs EDF Tempo ── #}
+    <div class="card form-section">
+      <h3>{{ icon('zap') }}Tarifs EDF Tempo (€/kWh)</h3>
+      <div class="cfg-prices">
+        <span></span>
+        <span class="cfg-schedule-head">Heures pleines</span>
+        <span class="cfg-schedule-head">Heures creuses</span>
+        <span class="cfg-price-label"><span class="dot dot-blue" aria-hidden="true"></span>Bleu</span>
+        <input type="number" id="blue_hp" step="0.0001" aria-label="Bleu HP"
+               value="{{ config.TEMPO_PRICES.BLUE.HP }}">
+        <input type="number" id="blue_hc" step="0.0001" aria-label="Bleu HC"
+               value="{{ config.TEMPO_PRICES.BLUE.HC }}">
+        <span class="cfg-price-label"><span class="dot dot-white" aria-hidden="true"></span>Blanc</span>
+        <input type="number" id="white_hp" step="0.0001" aria-label="Blanc HP"
+               value="{{ config.TEMPO_PRICES.WHITE.HP }}">
+        <input type="number" id="white_hc" step="0.0001" aria-label="Blanc HC"
+               value="{{ config.TEMPO_PRICES.WHITE.HC }}">
+        <span class="cfg-price-label"><span class="dot dot-red" aria-hidden="true"></span>Rouge</span>
+        <input type="number" id="red_hp" step="0.0001" aria-label="Rouge HP"
+               value="{{ config.TEMPO_PRICES.RED.HP }}">
+        <input type="number" id="red_hc" step="0.0001" aria-label="Rouge HC"
+               value="{{ config.TEMPO_PRICES.RED.HC }}">
+      </div>
+
+      <h4 class="cfg-sub">Heures pleines</h4>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Début Heures Pleines (h)</label>
+          <input type="number" id="hp_start" min="0" max="23" step="1"
+                 value="{{ config.HP_START }}">
+        </div>
+        <div class="form-group">
+          <label>Fin Heures Pleines (h)</label>
+          <input type="number" id="hp_end" min="0" max="23" step="1"
+                 value="{{ config.HP_END }}">
+        </div>
+      </div>
+    </div>
+
+    {# ── Compteur Linky (MyElectricalData) ── #}
+    <div class="card form-section">
+      <h3>{{ icon('plug') }}Compteur Linky <small style="font-weight:400;font-size:0.8em">(MyElectricalData — optionnel)</small></h3>
+      <p class="hint cfg-intro">
+        Consommation réelle toutes les 30 min, récupérée chaque matin : sert au comparatif Tempo / Base / Heures Creuses
+        de la page Électricité. Clé obtenue sur myelectricaldata.fr après le consentement Enedis ; le cache de la passerelle
+        n'est pas utilisé.
+      </p>
+      <div class="cfg-check">
+        <input type="checkbox" id="linky_enabled"
+               {% if config.LINKY.enabled %}checked{% endif %}>
+        <label for="linky_enabled">Récupérer la courbe de charge du compteur Linky</label>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Numéro PDL (14 chiffres)</label>
+          <input type="text" id="linky_pdl" value="{{ config.LINKY.usage_point_id }}" inputmode="numeric" maxlength="20" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label>Clé d'accès MyElectricalData</label>
+          <input type="password" id="linky_token" autocomplete="new-password"
+                 placeholder="{{ 'Déjà configurée — laisser vide pour conserver' if config.LINKY.token else 'Clé fournie par myelectricaldata.fr' }}">
+        </div>
+      </div>
+      <div class="cfg-actions">
+        <button type="button" class="btn-back" onclick="testLinkyAccess()" id="btn-linky-test">{{ icon('plug') }}Tester l'accès</button>
+        <span class="hint" style="margin:0">Teste le PDL et la clé saisis ; penser ensuite à enregistrer.</span>
+      </div>
+    </div>
 
     {# ── Suivi électricité (IMAP tiers) ── #}
     <div class="card form-section">
-      <h3>{{ icon('zap') }}Suivi électricité <small style="font-weight:400;font-size:0.8em">(IMAP — optionnel)</small></h3>
-      <p class="hint" style="margin-top:-0.5rem;margin-bottom:1rem">
+      <h3>{{ icon('mail') }}Suivi électricité <small style="font-weight:400;font-size:0.8em">(IMAP — optionnel)</small></h3>
+      <p class="hint cfg-intro">
         Boîte tierce (ex. FAI) recevant les mails "flash élec" Lite transférés depuis Gmail — voir README.md.
       </p>
-
-      <div style="display:flex; align-items:center; gap:0.75rem; margin-bottom:1rem">
-        <input type="checkbox" id="electricity_enabled" style="width:1.1rem;height:1.1rem;accent-color:var(--blue);cursor:pointer"
+      <div class="cfg-check">
+        <input type="checkbox" id="electricity_enabled"
                {% if config.ELECTRICITY.enabled %}checked{% endif %}>
-        <label for="electricity_enabled" style="font-size:0.9rem;cursor:pointer">
-          Activer le suivi de consommation électrique (emails "flash élec" Lite)
-        </label>
+        <label for="electricity_enabled">Activer le suivi de consommation électrique (emails "flash élec" Lite)</label>
       </div>
-
       <div class="form-grid">
         <div class="form-group">
           <label>Serveur IMAP</label>
@@ -845,151 +726,286 @@
           <input type="password" id="imap_password"
                  placeholder="{{ 'Déjà configuré — laisser vide pour conserver' if config.ELECTRICITY.imap_password else 'Mot de passe (ou mot de passe applicatif)' }}">
         </div>
-        <div class="form-group">
-          <label>Expéditeur filtré</label>
-          <input type="text" id="electricity_sender" value="{{ config.ELECTRICITY.sender_filter }}">
-        </div>
-        <div class="form-group">
-          <label>Sujet filtré</label>
-          <input type="text" id="electricity_subject" value="{{ config.ELECTRICITY.subject_filter }}">
-        </div>
-        <div class="form-group">
-          <label>Fréquence de vérification (h)</label>
-          <input type="number" id="electricity_interval_hours" value="{{ config.ELECTRICITY.check_interval_hours }}" min="1">
-        </div>
-        <div class="form-group">
-          <label>Fenêtre de recherche (jours)</label>
-          <input type="number" id="electricity_lookback_days" value="{{ config.ELECTRICITY.lookback_days }}" min="1">
-        </div>
       </div>
-
-      <div style="margin-top:1rem; display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap">
+      <details class="advanced">
+        <summary>Filtres et fréquence</summary>
+        <div class="advanced-body">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Expéditeur filtré</label>
+              <input type="text" id="electricity_sender" value="{{ config.ELECTRICITY.sender_filter }}">
+            </div>
+            <div class="form-group">
+              <label>Sujet filtré</label>
+              <input type="text" id="electricity_subject" value="{{ config.ELECTRICITY.subject_filter }}">
+            </div>
+            <div class="form-group">
+              <label>Fréquence de vérification (h)</label>
+              <input type="number" id="electricity_interval_hours" value="{{ config.ELECTRICITY.check_interval_hours }}" min="1">
+            </div>
+            <div class="form-group">
+              <label>Fenêtre de recherche (jours)</label>
+              <input type="number" id="electricity_lookback_days" value="{{ config.ELECTRICITY.lookback_days }}" min="1">
+            </div>
+          </div>
+        </div>
+      </details>
+      <div class="cfg-actions">
         <span id="electricity-status-badge" style="font-size:0.85rem; color:var(--text-sub)">Statut : …</span>
         <button type="button" class="btn-back" onclick="testImapConnection()" id="btn-electricity-test">{{ icon('plug') }}Tester la connexion</button>
       </div>
     </div>
+  </section>
 
-    <hr class="section-divider">
+  {# ════════════════════════ Connexions ════════════════════════ #}
+  <section class="cfg-panel" id="cfg-panel-connexions" role="tabpanel" aria-labelledby="cfg-tab-connexions" hidden>
 
-    {# ── Compteur Linky (MyElectricalData) ── #}
+    {# ── Home Assistant ── #}
     <div class="card form-section">
-      <h3>{{ icon('plug') }}Compteur Linky <small style="font-weight:400;font-size:0.8em">(MyElectricalData — optionnel)</small></h3>
-      <p class="hint" style="margin-top:-0.5rem;margin-bottom:1rem">
-        Consommation réelle toutes les 30 min, récupérée chaque matin : sert au comparatif Tempo / Base / Heures Creuses
-        de la page Électricité. Clé obtenue sur myelectricaldata.fr après le consentement Enedis ; le cache de la passerelle
-        n'est pas utilisé.
-      </p>
-
-      <div style="display:flex; align-items:center; gap:0.75rem; margin-bottom:1rem">
-        <input type="checkbox" id="linky_enabled" style="width:1.1rem;height:1.1rem;accent-color:var(--blue);cursor:pointer"
-               {% if config.LINKY.enabled %}checked{% endif %}>
-        <label for="linky_enabled" style="font-size:0.9rem;cursor:pointer">
-          Récupérer la courbe de charge du compteur Linky
-        </label>
+      <h3>{{ icon('house') }}Home Assistant <small style="font-weight:400;font-size:0.8em">(optionnel)</small></h3>
+      <div class="cfg-check">
+        <input type="checkbox" id="ha_enabled"
+               {% if config.HOME_ASSISTANT.enabled %}checked{% endif %}>
+        <label for="ha_enabled">Activer l'intégration Home Assistant</label>
       </div>
-
       <div class="form-grid">
         <div class="form-group">
-          <label>Numéro PDL (14 chiffres)</label>
-          <input type="text" id="linky_pdl" value="{{ config.LINKY.usage_point_id }}" inputmode="numeric" maxlength="20" autocomplete="off">
+          <label>URL Home Assistant</label>
+          <input type="text" id="ha_url" value="{{ config.HOME_ASSISTANT.url }}">
+          <span class="hint">Ex : http://192.168.1.2:8123</span>
         </div>
         <div class="form-group">
-          <label>Clé d'accès MyElectricalData</label>
-          <input type="password" id="linky_token" autocomplete="new-password"
-                 placeholder="{{ 'Déjà configurée — laisser vide pour conserver' if config.LINKY.token else 'Clé fournie par myelectricaldata.fr' }}">
+          <label>Token d'accès longue durée</label>
+          <input type="password" id="ha_token"
+                 placeholder="{{ 'Déjà configuré — laisser vide pour conserver' if config.HOME_ASSISTANT.token else 'Coller le token ici' }}">
+          <span class="hint">HA → Profil → Tokens d'accès longue durée</span>
+        </div>
+        <div class="form-group">
+          <label>Entity ID du poêle</label>
+          <input type="text" id="ha_entity_id" value="{{ config.HOME_ASSISTANT.poele_entity_id }}">
+          <span class="hint">Ex : climate.edilkamin_climate</span>
+        </div>
+        <div class="form-group">
+          <label>Entity ID de la clim (Sensibo)</label>
+          <input type="text" id="ha_clim_entity_id" value="{{ config.HOME_ASSISTANT.get('clim_entity_id', '') }}">
+          <span class="hint">Ex : climate.clim_est — laisser vide si pas de clim pilotée</span>
         </div>
       </div>
-
-      <div style="margin-top:1rem; display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap">
-        <button type="button" class="btn-back" onclick="testLinkyAccess()" id="btn-linky-test">{{ icon('plug') }}Tester l'accès</button>
-        <span class="hint" style="margin:0">Teste le PDL et la clé saisis ; penser ensuite à enregistrer.</span>
-      </div>
-    </div>
-
-    <hr class="section-divider">
-
-    {# ── Radiateurs Tempo Rouge ── #}
-    <div class="card form-section">
-      <h3><span class="dot dot-red" aria-hidden="true"></span>Radiateurs — Jours Tempo Rouge</h3>
-
-      <div style="display:flex; align-items:center; gap:0.75rem; margin-bottom:1rem">
-        <input type="checkbox" id="radiateurs_enabled" style="width:1.1rem;height:1.1rem;accent-color:var(--blue);cursor:pointer"
-               {% if config.RADIATEURS_TEMPO_ROUGE.enabled %}checked{% endif %}>
-        <label for="radiateurs_enabled" style="font-size:0.9rem;cursor:pointer">
-          Éteindre automatiquement les radiateurs pendant les HP des jours rouges
-        </label>
-      </div>
-      <span class="hint" style="margin-bottom:1rem;display:block">Jour Tempo ROUGE : extinction à 6h (puis vérification toutes les 50 min jusqu'à 22h), rallumage à l'horaire de reprise de chaque radiateur, ou au premier jour bleu ou blanc</span>
-
-      <div class="form-group">
-        <label>Radiateurs</label>
-        <div id="radiateurs_list" style="display:flex;flex-direction:column;gap:0.4rem;margin-bottom:0.5rem">
-          {% for r in config.RADIATEURS_TEMPO_ROUGE.entities %}
-          {% set entity_id = r.entity_id if r is mapping else r %}
-          {% set rad_name = r.name if r is mapping else '' %}
-          {% set rad_enabled = r.enabled if r is mapping else True %}
-          {% set rad_power = (r.power_kw if r is mapping and r.power_kw else config.RADIATEURS_TEMPO_ROUGE.get('default_power_kw', 2.0)) %}
-          {% set rad_energy = (r.energy_entity_id or '') if r is mapping else '' %}
-          {% set rad_resume = (r.resume_at or '') if r is mapping else '' %}
-          <div class="radiateur-row" style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
-            <input type="checkbox" class="radiateur-enabled"
-                   {% if rad_enabled %}checked{% endif %}
-                   style="width:1.1rem;height:1.1rem;accent-color:var(--blue);cursor:pointer;flex-shrink:0"
-                   title="Piloter ce radiateur : extinction les jours rouges et boutons du panneau Contrôles. Décoché : consommation suivie seulement">
-            <input type="text" class="radiateur-name" value="{{ rad_name }}"
-                   placeholder="Nom (ex : Salon)"
-                   style="width:9rem;flex-shrink:0;font-size:0.85rem">
-            <input type="text" class="radiateur-entity" value="{{ entity_id }}"
-                   placeholder="climate.radiateur_salon"
-                   style="flex:1;font-family:monospace;font-size:0.85rem">
-            <input type="number" class="radiateur-power" value="{{ rad_power }}" min="0.1" max="10" step="0.1"
-                   style="width:4.5rem;flex-shrink:0;font-size:0.85rem" title="Puissance (kW)" aria-label="Puissance (kW)">
-            <span style="font-size:0.8rem;color:var(--text-sub)">kW</span>
-            {% set device_kw = device_powers.get(entity_id) %}
-            {% if device_kw and (device_kw - rad_power|float)|abs >= 0.05 %}
-            <span class="radiateur-power-mismatch" style="font-size:0.8rem;color:var(--red)"
-                  title="Puissance nominale lue sur l'appareil Atlantic : c'est elle qui sert aux calculs">⚠ l'appareil annonce {{ '%g' % device_kw }} kW</span>
-            {% endif %}
-            <button type="button" onclick="removeRadiateur(this)"
-                    style="background:none;border:1px solid var(--border);border-radius:4px;padding:0.2rem 0.5rem;cursor:pointer;color:var(--text-muted);font-size:0.85rem"
-                    title="Supprimer">✕</button>
-            <span style="flex-basis:100%;height:0" aria-hidden="true"></span>
-            <label class="radiateur-resume-wrap" style="display:flex;align-items:center;gap:0.4rem;margin-left:1.6rem;font-size:0.8rem;color:var(--text-sub)"
-                   title="Jour rouge : quand rallumer ce radiateur après son extinction de 6h">
-              Reprise
-              <select class="radiateur-resume-mode" onchange="toggleResume(this)" style="font-size:0.8rem" aria-label="Reprise après un jour rouge">
-                <option value="day" {% if not rad_resume %}selected{% endif %}>au jour bleu ou blanc</option>
-                <option value="time" {% if rad_resume %}selected{% endif %}>à heure fixe</option>
-              </select>
-              <input type="time" class="radiateur-resume" value="{{ rad_resume or '22:00' }}"
-                     style="font-size:0.8rem;{% if not rad_resume %}display:none{% endif %}" aria-label="Horaire de reprise">
-            </label>
-            <span style="flex-basis:100%;height:0" aria-hidden="true"></span>
-      <input type="text" class="radiateur-energy" value="{{ rad_energy }}"
-                   placeholder="Compteur d'énergie (facultatif) : sensor.…_electric_energy_consumption"
-                   style="flex:1;min-width:0;margin-left:1.6rem;font-family:monospace;font-size:0.8rem" aria-label="Compteur d'énergie Home Assistant">
-            <button type="button" class="radiateur-detect" onclick="detectEnergy(this)"
-                    style="background:none;border:1px solid var(--border);border-radius:4px;padding:0.2rem 0.5rem;cursor:pointer;color:var(--blue);font-size:0.8rem;flex-shrink:0"
-                    title="Chercher dans Home Assistant le compteur d'énergie de ce radiateur">Détecter</button>
-          </div>
-          {% endfor %}
-        </div>
-        <button type="button" onclick="addRadiateur()"
-                style="background:none;border:1px dashed var(--border);border-radius:6px;padding:0.35rem 0.75rem;cursor:pointer;color:var(--blue);font-size:0.85rem;width:100%">
-          + Ajouter un radiateur
+      <div class="cfg-actions">
+        <button type="button" class="btn-back" onclick="haControl('turn_on')" id="btn-ha-on">
+          {{ icon('flame') }}Allumer le poêle
         </button>
-        <span class="hint">Coché : radiateur piloté (extinction les jours rouges, boutons du panneau Contrôles).
-          Décoché : consommation suivie seulement, l'appli n'y touche jamais.
-          Compteur d'énergie (entité <code>sensor.*</code> en Wh ou kWh du radiateur dans Home Assistant) : consommation réelle
-          au tarif du moment ; « Détecter » le cherche parmi les entités de l'appareil du radiateur. Sans compteur, le coût est estimé à la puissance (kW) pendant la chauffe.</span>
+        <button type="button" class="btn-back" onclick="haControl('turn_off')" id="btn-ha-off">
+          {{ icon('power') }}Éteindre le poêle
+        </button>
+        <button type="button" class="btn-back" onclick="climControl('turn_on')" id="btn-clim-on">
+          {{ icon('snowflake') }}Allumer la clim
+        </button>
+        <button type="button" class="btn-back" onclick="climControl('turn_off')" id="btn-clim-off">
+          {{ icon('power') }}Éteindre la clim
+        </button>
       </div>
     </div>
 
-  <hr class="section-divider">
+    {# ── Notifications Ntfy ── #}
+    <div class="card form-section">
+      <h3>{{ icon('bell') }}Notifications push <small style="font-weight:400;font-size:0.8em">(Ntfy — optionnel)</small></h3>
+      <div class="cfg-check">
+        <input type="checkbox" id="ntfy_enabled"
+               {% if config.NTFY.enabled %}checked{% endif %}>
+        <label for="ntfy_enabled">Activer les notifications push (allumage / extinction poêle)</label>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>URL du serveur Ntfy</label>
+          <input type="text" id="ntfy_url" value="{{ config.NTFY.url }}">
+          <span class="hint">Ex : https://ntfy-jg.mywire.org:8088</span>
+        </div>
+        <div class="form-group">
+          <label>Topic</label>
+          <input type="text" id="ntfy_topic" value="{{ config.NTFY.topic }}">
+          <span class="hint">Ex : heating-advisor</span>
+        </div>
+        <div class="form-group">
+          <label>Token d'accès</label>
+          <input type="password" id="ntfy_token"
+                 placeholder="{{ 'Déjà configuré — laisser vide pour conserver' if config.NTFY.token else 'Coller le token ici' }}">
+          <span class="hint">Généré avec : ntfy token add &lt;utilisateur&gt;</span>
+        </div>
+      </div>
+      <div class="cfg-actions">
+        <button type="button" class="btn-back" onclick="testNtfy()" id="btn-test-ntfy">
+          {{ icon('bell') }}Envoyer une notification test
+        </button>
+      </div>
+    </div>
+
+    {# ── Notifications email ── #}
+    <div class="card form-section">
+      <h3>{{ icon('mail') }}Notifications email</h3>
+      <div class="cfg-check">
+        <input type="checkbox" id="email_enabled"
+               {% if config.EMAIL.enabled %}checked{% endif %}>
+        <label for="email_enabled">Activer les notifications email quotidiennes</label>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Destinataires (séparés par une virgule)</label>
+          <input type="text" id="recipients" value="{{ config.EMAIL.recipients | join(', ') }}">
+        </div>
+        <div class="form-group">
+          <label>Heure d'envoi</label>
+          <input type="time" id="notify_time"
+                 value="{{ '%02d:%02d'|format(config.EMAIL.notify_hour|default(20), config.EMAIL.notify_minute|default(0)) }}">
+          <span class="hint">Le mail sera envoyé chaque jour à cette heure</span>
+        </div>
+        <div class="form-group">
+          <label>Adresse expéditrice (From)</label>
+          <input type="email" id="email_sender" value="{{ config.EMAIL.sender }}">
+          <span class="hint">Adresse affichée dans le mail reçu</span>
+        </div>
+        <div class="form-group">
+          <label>Mot de passe d'application</label>
+          <input type="password" id="app_password"
+                 placeholder="{{ 'Déjà configuré — laisser vide pour conserver' if config.EMAIL.app_password and config.EMAIL.app_password != 'REMPLACER_PAR_MOT_DE_PASSE_APP' else 'Coller le mot de passe ici' }}">
+          <span class="hint">myaccount.google.com → Sécurité → Mots de passe d'application</span>
+        </div>
+      </div>
+      <details class="advanced">
+        <summary>Serveur SMTP</summary>
+        <div class="advanced-body">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Login SMTP</label>
+              <input type="text" id="smtp_login" value="{{ config.EMAIL.smtp_login|default('') }}">
+              <span class="hint">Si différent de l'expéditeur (ex: Brevo). Laisser vide pour Gmail.</span>
+            </div>
+            <div class="form-group">
+              <label>Serveur SMTP</label>
+              <input type="text" id="smtp_host" value="{{ config.EMAIL.smtp_host }}">
+            </div>
+            <div class="form-group">
+              <label>Port SMTP</label>
+              <input type="number" id="smtp_port" min="1" max="65535"
+                     value="{{ config.EMAIL.smtp_port }}">
+            </div>
+          </div>
+        </div>
+      </details>
+      <div class="cfg-actions">
+        <button type="button" class="btn-back" onclick="testNotify()" id="btn-test-notify">
+          {{ icon('send') }}Envoyer un mail test maintenant
+        </button>
+      </div>
+    </div>
+
+    {# ── Stations de mesure (température extérieure) ── #}
+    <div class="card form-section">
+      <h3>{{ icon('radio-tower') }}Stations de mesure <small style="font-weight:400;font-size:0.8em">(température extérieure)</small></h3>
+      <h4 class="cfg-sub">Infoclimat <small>— essayé en premier</small></h4>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Infoclimat — clé d'API</label>
+          <input type="password" id="infoclimat_token"
+                 placeholder="{{ 'Déjà configuré — laisser vide pour conserver' if config.OBSERVATIONS.infoclimat_token else 'Coller la clé ici' }}">
+          <span class="hint">infoclimat.fr/opendata → Authentification</span>
+        </div>
+        <div class="form-group">
+          <label>Infoclimat — stations</label>
+          <input type="text" id="infoclimat_stations"
+                 value="{{ config.OBSERVATIONS.infoclimat_stations | join(', ') }}">
+          <span class="hint">Ex : ME113, 00089 — essayées en premier, par ordre de préférence</span>
+        </div>
+      </div>
+      <h4 class="cfg-sub">Météo-France <small>— secours</small></h4>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Météo-France — Application ID</label>
+          <input type="password" id="meteofrance_application_id"
+                 placeholder="{{ 'Déjà configuré — laisser vide pour conserver' if config.OBSERVATIONS.meteofrance_application_id else 'Coller l’Application ID ici' }}">
+          <span class="hint">portail-api.meteofrance.fr → Mes applications (API « Données d'observation »)</span>
+        </div>
+        <div class="form-group">
+          <label>Météo-France — stations</label>
+          <input type="text" id="meteofrance_stations"
+                 value="{{ config.OBSERVATIONS.meteofrance_stations | join(', ') }}">
+          <span class="hint">Identifiants à 8 chiffres — secours si Infoclimat ne répond pas</span>
+        </div>
+        <div class="form-group">
+          <label>Météo-France — fin d'abonnement</label>
+          <input type="date" id="meteofrance_subscription_end"
+                 value="{{ config.OBSERVATIONS.get('meteofrance_subscription_end', '') }}">
+          <span class="hint">Rappel ntfy 30 j et 7 j avant — portail-api.meteofrance.fr → Mes API</span>
+        </div>
+        <div class="form-group">
+          <label>Âge max d'une mesure (min)</label>
+          <input type="number" id="observation_max_age" min="10" max="360"
+                 value="{{ config.OBSERVATIONS.max_age_minutes }}">
+          <span class="hint">Sans mesure plus récente : modèle Open-Meteo</span>
+        </div>
+      </div>
+    </div>
+
+    {# ── Localisation et accès ── #}
+    <div class="card form-section">
+      <h3>{{ icon('map-pin') }}Localisation et accès à l'appli</h3>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Ville</label>
+          <input type="text" id="city" value="{{ config.LOCATION.city }}">
+        </div>
+        <div class="form-group">
+          <label>Code postal</label>
+          <input type="text" id="postal_code" value="{{ config.LOCATION.postal_code }}">
+        </div>
+        <div class="form-group" style="grid-column: 1 / -1">
+          <label>URL publique (optionnel)</label>
+          <input type="text" id="public_url" placeholder="https://nas-jg.mywire.org:8443"
+                 value="{{ config.LOCATION.get('public_url', '') }}">
+          <span class="hint">Inclure le port si nécessaire. Utilisée dans les emails à la place de l'IP locale.</span>
+        </div>
+      </div>
+      <details class="advanced">
+        <summary>Paramètres avancés (NAS, Open-Meteo, rafraîchissement)</summary>
+        <div class="advanced-body">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>IP du NAS</label>
+              <input type="text" id="nas_ip" value="{{ config.LOCATION.nas_ip }}">
+            </div>
+            <div class="form-group">
+              <label>Port NAS</label>
+              <input type="number" id="nas_port" min="1" max="65535"
+                     value="{{ config.LOCATION.nas_port }}">
+            </div>
+            <div class="form-group">
+              <label>Latitude</label>
+              <input type="number" id="latitude" step="0.0001"
+                     value="{{ config.LOCATION.latitude }}">
+            </div>
+            <div class="form-group">
+              <label>Longitude</label>
+              <input type="number" id="longitude" step="0.0001"
+                     value="{{ config.LOCATION.longitude }}">
+            </div>
+            <div class="form-group">
+              <label>Intervalle de rafraîchissement (min)</label>
+              <input type="number" id="refresh_interval" min="5" max="120" step="5"
+                     value="{{ config.REFRESH_INTERVAL_MINUTES }}">
+            </div>
+          </div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  {# ════════════════════════ Compte ════════════════════════ #}
+  <section class="cfg-panel" id="cfg-panel-compte" role="tabpanel" aria-labelledby="cfg-tab-compte" hidden>
 
   {# ── Mot de passe ── #}
     <div class="card form-section">
       <h3>{{ icon('lock') }}Mot de passe de connexion</h3>
+      <p class="hint cfg-intro">Indépendant du bouton « Enregistrer » : appliqué dès le clic sur « Changer le mot de passe ».</p>
       <div class="form-grid">
         <div class="form-group">
           <label>Mot de passe actuel</label>
@@ -1006,7 +1022,7 @@
           <input type="password" id="pwd_confirm" autocomplete="new-password">
         </div>
       </div>
-      <div style="margin-top:1rem">
+      <div class="cfg-actions">
         <button type="button" class="btn-back" onclick="changePassword()">{{ icon('key-round') }}Changer le mot de passe</button>
       </div>
     </div>
@@ -1069,13 +1085,63 @@
       </div>
     </div>
 
-  {# ── Actions ── #}
+    {# ── Apparence ── #}
+    <div class="card form-section">
+      <h3>{{ icon('palette') }}Apparence</h3>
+      {%- set _cur = config.UI.background_theme or ('aurora' if config.UI.get('background_animation', True) else 'none') %}
+      <p style="margin-bottom:0.75rem;font-size:0.85rem;color:var(--text-sub)">
+        Fond animé, sur ordinateur uniquement : jamais sur téléphone ni tablette, ni si le système demande de réduire les animations.
+        Braises quand le poêle tourne, halo rouge en Tempo rouge et étoile filante la nuit s'ajoutent à tous les thèmes.
+        Le thème s'applique et s'enregistre dès le clic.
+      </p>
+      <div class="bg-themes" role="radiogroup" aria-label="Thème du fond animé">
+        {% for key, name, desc in [
+          ('aurora',   'Aurore',          'Halos de couleur qui dérivent, teintés selon la situation.'),
+          ('sky',      'Ciel du jour',    "Aube, journée, crépuscule, nuit : soleil et lune suivent l'heure réelle."),
+          ('weather',  'Météo vivante',   'Pluie, neige, brume, nuages ou soleil : le temps qu\'il fait dehors.'),
+          ('thermal',  'Thermique',       'Bleu trop frais, vert confort, orange trop chaud : votre écart à la cible.'),
+          ('fireside', 'Coin du feu',     'Lueur qui vacille et braises en continu, même poêle éteint.'),
+          ('auto',     'Automatique',     'Coin du feu le soir poêle allumé, météo s\'il pleut ou neige, sinon ciel.'),
+          ('none',     'Aucun',           'Fond fixe. À choisir si la page devient lente.'),
+        ] %}
+        <label class="bg-theme">
+          <input type="radio" name="background_theme" value="{{ key }}" {% if _cur == key %}checked{% endif %}>
+          <span class="bg-theme-card">
+            <span class="bgp bgp-{{ key }}" aria-hidden="true"></span>
+            <span class="bg-theme-name">{{ name }}</span>
+            <span class="bg-theme-desc">{{ desc }}</span>
+          </span>
+        </label>
+        {% endfor %}
+      </div>
+      <div class="bg-theme-priority">
+        <span class="bgp bgp-tempo-red" aria-hidden="true"></span>
+        <span>
+          <span class="bg-theme-name" style="margin-top:0"><span class="dot dot-red" aria-hidden="true"></span>Jour rouge — prioritaire</span>
+          <span class="bg-theme-desc">Les jours Tempo rouge, remplace automatiquement le thème choisi (sauf « Aucun ») :
+            voiles cramoisis, étincelles, et gyrophare pendant les heures pleines, les plus chères.</span>
+        </span>
+      </div>
+    </div>
+
+    {# ── Sauvegarde de la configuration ── #}
+    <div class="card form-section">
+      <h3>{{ icon('save') }}Sauvegarde de la configuration</h3>
+      <p class="hint cfg-intro">Exporter télécharge un fichier JSON des réglages (sans mots de passe ni tokens). Importer remplit le formulaire : cliquer ensuite sur « Enregistrer » pour appliquer.</p>
+      <div class="cfg-actions">
+        <button type="button" class="btn-back" onclick="exportConfig()">{{ icon('upload') }}Exporter</button>
+        <button type="button" class="btn-back" onclick="document.getElementById('import-file-input').click()">{{ icon('download') }}Importer</button>
+      </div>
+    </div>
+  </section>
+
+  {# ── Barre d'enregistrement, toujours visible ── #}
   <input type="file" id="import-file-input" accept=".json" style="display:none" onchange="importConfig(this)">
-  <div style="display:flex; gap:1rem; justify-content:flex-end; padding: 0.25rem 0 0.5rem; flex-wrap:wrap">
-    <button class="btn-back" onclick="exportConfig()">{{ icon('upload') }}Exporter</button>
-    <button class="btn-back" onclick="document.getElementById('import-file-input').click()">{{ icon('download') }}Importer</button>
+  <div class="cfg-savebar">
+    <span class="cfg-dirty" id="cfg-dirty" aria-live="polite"></span>
     <a href="/" class="btn-back">Annuler</a>
     <button class="btn-save" onclick="saveConfig()">{{ icon('save') }}Enregistrer</button>
+  </div>
   </div>
 
   <div class="toast" id="toast"></div>
@@ -1248,6 +1314,7 @@
     })
     .then(r => r.json())
     .then(d => {
+      if (d.status === 'ok') markClean();
       if (d.status === 'ok' && d.clim_setpoint === false) {
         showToast('Configuration enregistrée, mais consigne clim non transmise', false);
       } else if (d.status === 'ok') {
@@ -1681,41 +1748,42 @@
     const container = document.getElementById('radiateurs_list');
     const row = document.createElement('div');
     row.className = 'radiateur-row';
-    row.style.cssText = 'display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap';
     row.innerHTML = `
-      <input type="checkbox" class="radiateur-enabled" ${enabled ? 'checked' : ''}
-             style="width:1.1rem;height:1.1rem;accent-color:var(--blue);cursor:pointer;flex-shrink:0"
-             title="Piloter ce radiateur : extinction les jours rouges et boutons du panneau Contrôles. Décoché : consommation suivie seulement">
-      <input type="text" class="radiateur-name" value="${escapeHtml(name)}"
-             placeholder="Nom (ex : Salon)"
-             style="width:9rem;flex-shrink:0;font-size:0.85rem">
-      <input type="text" class="radiateur-entity" value="${escapeHtml(entity_id)}"
-             placeholder="climate.radiateur_salon"
-             style="flex:1;font-family:monospace;font-size:0.85rem">
-      <input type="number" class="radiateur-power" value="${power_kw || {{ config.RADIATEURS_TEMPO_ROUGE.get('default_power_kw', 2.0) }}}" min="0.1" max="10" step="0.1"
-             style="width:4.5rem;flex-shrink:0;font-size:0.85rem" title="Puissance (kW)" aria-label="Puissance (kW)">
-      <span style="font-size:0.8rem;color:var(--text-sub)">kW</span>
-      <button type="button" onclick="removeRadiateur(this)"
-              style="background:none;border:1px solid var(--border);border-radius:4px;padding:0.2rem 0.5rem;cursor:pointer;color:var(--text-muted);font-size:0.85rem"
-              title="Supprimer">✕</button>
-      <span style="flex-basis:100%;height:0" aria-hidden="true"></span>
-      <label class="radiateur-resume-wrap" style="display:flex;align-items:center;gap:0.4rem;margin-left:1.6rem;font-size:0.8rem;color:var(--text-sub)"
-             title="Jour rouge : quand rallumer ce radiateur après son extinction de 6h">
-        Reprise
-        <select class="radiateur-resume-mode" onchange="toggleResume(this)" style="font-size:0.8rem" aria-label="Reprise après un jour rouge">
-          <option value="day" ${resume_at ? '' : 'selected'}>au jour bleu ou blanc</option>
-          <option value="time" ${resume_at ? 'selected' : ''}>à heure fixe</option>
-        </select>
-        <input type="time" class="radiateur-resume" value="${escapeHtml(resume_at || '22:00')}"
-               style="font-size:0.8rem;${resume_at ? '' : 'display:none'}" aria-label="Horaire de reprise">
-      </label>
-      <span style="flex-basis:100%;height:0" aria-hidden="true"></span>
-      <input type="text" class="radiateur-energy" value="${escapeHtml(energy_entity_id || '')}"
-             placeholder="Compteur d'énergie (facultatif) : sensor.…_electric_energy_consumption"
-             style="flex:1;min-width:0;margin-left:1.6rem;font-family:monospace;font-size:0.8rem" aria-label="Compteur d'énergie Home Assistant">
-      <button type="button" class="radiateur-detect" onclick="detectEnergy(this)"
-              style="background:none;border:1px solid var(--border);border-radius:4px;padding:0.2rem 0.5rem;cursor:pointer;color:var(--blue);font-size:0.8rem;flex-shrink:0"
-              title="Chercher dans Home Assistant le compteur d'énergie de ce radiateur">Détecter</button>
+      <div class="rad-line">
+        <input type="checkbox" class="radiateur-enabled" ${enabled ? 'checked' : ''}
+               title="Piloter ce radiateur : extinction les jours rouges et boutons du panneau Contrôles. Décoché : consommation suivie seulement"
+               aria-label="Piloter ce radiateur">
+        <input type="text" class="radiateur-name" value="${escapeHtml(name)}"
+               placeholder="Nom (ex : Salon)" aria-label="Nom du radiateur">
+        <input type="text" class="radiateur-entity" value="${escapeHtml(entity_id)}"
+               placeholder="climate.radiateur_salon" aria-label="Entité Home Assistant">
+        <button type="button" class="rad-remove" onclick="removeRadiateur(this)"
+                title="Supprimer" aria-label="Supprimer ce radiateur">✕</button>
+      </div>
+      <div class="rad-line rad-details">
+        <label class="rad-field">
+          Puissance
+          <input type="number" class="radiateur-power" value="${power_kw || {{ config.RADIATEURS_TEMPO_ROUGE.get('default_power_kw', 2.0) }}}" min="0.1" max="10" step="0.1"
+                 title="Puissance (kW)" aria-label="Puissance (kW)">
+          kW
+        </label>
+        <label class="radiateur-resume-wrap rad-field"
+               title="Jour rouge : quand rallumer ce radiateur après son extinction de 6h">
+          Reprise
+          <select class="radiateur-resume-mode" onchange="toggleResume(this)" aria-label="Reprise après un jour rouge">
+            <option value="day" ${resume_at ? '' : 'selected'}>au jour bleu ou blanc</option>
+            <option value="time" ${resume_at ? 'selected' : ''}>à heure fixe</option>
+          </select>
+          <input type="time" class="radiateur-resume" value="${escapeHtml(resume_at || '22:00')}"
+                 style="${resume_at ? '' : 'display:none'}" aria-label="Horaire de reprise">
+        </label>
+      </div>
+      <div class="rad-line rad-details">
+        <input type="text" class="radiateur-energy" value="${escapeHtml(energy_entity_id || '')}"
+               placeholder="Compteur d'énergie (facultatif) : sensor.…_electric_energy_consumption" aria-label="Compteur d'énergie Home Assistant">
+        <button type="button" class="radiateur-detect" onclick="detectEnergy(this)"
+                title="Chercher dans Home Assistant le compteur d'énergie de ce radiateur">Détecter</button>
+      </div>
     `;
     container.appendChild(row);
     row.querySelector('.radiateur-name').focus();
@@ -1789,6 +1857,77 @@
         document.getElementById('electricity-status-badge').innerHTML = icon('triangle-alert') + 'Statut indisponible';
       });
   }
+
+  // ── Onglets : affichage seulement, tous les champs restent dans la page et sont envoyés par « Enregistrer » ──
+  const cfgTabs = Array.from(document.querySelectorAll('.cfg-tab'));
+
+  function showTab(key, focus) {
+    const tab = cfgTabs.find(t => t.dataset.tab === key) || cfgTabs[0];
+    cfgTabs.forEach(t => {
+      const on = t === tab;
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById('cfg-panel-' + t.dataset.tab).hidden = !on;
+    });
+    if (focus) tab.focus();
+    history.replaceState(null, '', '#' + tab.dataset.tab);
+  }
+
+  cfgTabs.forEach((t, i) => {
+    t.addEventListener('click', () => showTab(t.dataset.tab));
+    t.addEventListener('keydown', e => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      showTab(cfgTabs[(i + step + cfgTabs.length) % cfgTabs.length].dataset.tab, true);
+    });
+  });
+  showTab(location.hash.slice(1));
+
+  // ── Modifications non enregistrées ──
+  // Hors périmètre : mot de passe et MFA (boutons dédiés), thème du fond (enregistré dès le clic), import (fichier)
+  const CFG_NOT_SAVED = '#cfg-panel-compte #mfa-card, #pwd_current, #pwd_new, #pwd_confirm, input[name="background_theme"], #import-file-input';
+  let cfgDirty = false;
+
+  function markDirty(el) {
+    if (el && el.closest && el.closest(CFG_NOT_SAVED)) return;
+    cfgDirty = true;
+    const panel = el && el.closest ? el.closest('.cfg-panel') : null;
+    if (panel) document.querySelector(`.cfg-tab[aria-controls="${panel.id}"]`).dataset.dirty = '';
+    const badge = document.getElementById('cfg-dirty');
+    badge.textContent = 'Modifications non enregistrées';
+    badge.classList.add('is-dirty');
+  }
+
+  function markClean() {
+    cfgDirty = false;
+    cfgTabs.forEach(t => delete t.dataset.dirty);
+    const badge = document.getElementById('cfg-dirty');
+    badge.textContent = '';
+    badge.classList.remove('is-dirty');
+  }
+
+  document.querySelector('.cfg').addEventListener('input', e => markDirty(e.target));
+  document.querySelector('.cfg').addEventListener('change', e => markDirty(e.target));
+  // Changements faits par le code (ajout, suppression, détection, import) : pas d'événement input
+  for (const name of ['addRadiateur', 'removeRadiateur', 'detectEnergy']) {
+    const orig = window[name];
+    window[name] = function (...args) {
+      const r = orig.apply(this, args);
+      markDirty(document.getElementById('radiateurs_list'));
+      return r;
+    };
+  }
+  const _showToast = showToast;
+  showToast = function (msg, ok) {
+    if (ok && msg.startsWith('✓ Configuration importée')) markDirty();
+    return _showToast(msg, ok);
+  };
+  window.addEventListener('beforeunload', e => {
+    if (!cfgDirty) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
 
   // Init
   calcPoele();
