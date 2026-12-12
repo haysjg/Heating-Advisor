@@ -229,7 +229,7 @@ Le système le moins cher est recommandé.
 
 | Fonction | Description |
 |---|---|
-| `get_current_temperature(config, observations)` | Récupère la température extérieure **mesurée** : toutes les stations sont interrogées à chaque rafraîchissement (Infoclimat en une seule requête, puis Météo-France, API DPObs v2, OAuth2) et une mesure plus vieille que `max_age_minutes` est ignorée. La station de référence (la première configurée, Massy) est retenue tant que sa mesure a moins de 30 min ; sinon la plus fraîche, une station mieux classée restant préférée si elle n'a que 15 min de retard de plus. Anti-saut : la station retenue au tour précédent garde 10 min de tolérance, et une station mieux classée ne reprend la main qu'avec 10 min d'avance. Une station de secours reçoit l'écart appris avec la référence (moyenne glissante des écarts entre mesures simultanées à 10 min près, dans `data/station_bias.json`, appliquée après 3 mesures et tant qu'elle a moins de 12 h) : la source affichée l'indique, par ex. « Météo-France Villacoublay (corrigée +0,6 °C) ». Sans mesure récente : dernière mesure obtenue il y a moins de 1 h, puis modèle **Open-Meteo** (badge « modèle »), puis dernière valeur connue de moins de 3 h ; sans aucune valeur, la recommandation vaut `unknown` et le thermostat garde le système en cours. Une source est mise en pause 1 h après un HTTP 429. |
+| `get_current_temperature(config, observations)` | Récupère la température extérieure **mesurée** : toutes les stations sont interrogées à chaque rafraîchissement (Infoclimat en une seule requête, puis Météo-France, API DPObs v2, OAuth2) et une mesure plus vieille que `max_age_minutes` est ignorée. La station de référence (la première configurée) est retenue tant que sa mesure a moins de 30 min ; sinon la plus fraîche, une station mieux classée restant préférée si elle n'a que 15 min de retard de plus. Anti-saut : la station retenue au tour précédent garde 10 min de tolérance, et une station mieux classée ne reprend la main qu'avec 10 min d'avance. Une station de secours reçoit l'écart appris avec la référence (moyenne glissante des écarts entre mesures simultanées à 10 min près, dans `data/station_bias.json`, appliquée après 3 mesures et tant qu'elle a moins de 12 h) : la source affichée l'indique, par ex. « Météo-France <station> (corrigée +0,6 °C) ». Sans mesure récente : dernière mesure obtenue il y a moins de 1 h, puis modèle **Open-Meteo** (badge « modèle »), puis dernière valeur connue de moins de 3 h ; sans aucune valeur, la recommandation vaut `unknown` et le thermostat garde le système en cours. Une source est mise en pause 1 h après un HTTP 429. |
 | `get_tomorrow_weather(config)` | Récupère la température moyenne prévue pour demain via Open-Meteo. |
 | `get_hourly_forecast(lat, lon, hours)` | Récupère les prévisions horaires sur N heures via Open-Meteo (utilisé pour le graphique du dashboard). |
 
@@ -489,8 +489,8 @@ Dans l'app Home Assistant du téléphone :
 
 | Réglage | Valeur |
 |---------|--------|
-| Adresse du serveur / URL externe | `https://ha.nas-hays.synology.me` (DDNS Synology, fonctionne aussi hors de la maison) |
-| URL interne | `http://192.168.1.2:8123` (Wi-Fi de la maison uniquement) |
+| Adresse du serveur / URL externe | URL externe de Home Assistant, ex. `https://ha.example.synology.me` (DDNS Synology, fonctionne aussi hors de la maison) |
+| URL interne | ex. `http://192.168.1.10:8123` (Wi-Fi de la maison uniquement) |
 | SSID du réseau domestique | le Wi-Fi de la maison |
 
 L'URL externe est indispensable à la détection de présence : sans elle, le téléphone ne peut pas envoyer sa position hors du Wi-Fi. Les téléphones ne passent pas par Nabu Casa (aucun cloudhook).
@@ -499,7 +499,7 @@ Ensuite : localisation « Toujours autoriser », optimisation de batterie désac
 
 ### Surveillance des sources de température mesurée
 
-Une station de secours n'étant retenue que lorsque Massy est en retard, une clé refusée sur l'une ou l'autre source passerait inaperçue. Toutes les 6 h (et 2 min après le démarrage), `modules/source_watch.py` teste chaque source configurée :
+Une station de secours n'étant retenue que lorsque la station de référence est en retard, une clé refusée sur l'une ou l'autre source passerait inaperçue. Toutes les 6 h (et 2 min après le démarrage), `modules/source_watch.py` teste chaque source configurée :
 - identifiants refusés (clé Infoclimat liée à une IP publique qui a changé, Application ID ou abonnement Météo-France refusé) : notification ntfy « 🔑 … refuse les identifiants » immédiate, avec la marche à suivre ;
 - autre panne : « ⚠️ … ne répond plus » si elle dure 2 tests de suite ;
 - une seule alerte par épisode, puis « ✅ … répond de nouveau ».
@@ -597,7 +597,7 @@ Accessible via `/config#connexions` → section **🔔 Notifications push** :
 
 | Paramètre | Description |
 |---|---|
-| URL serveur | Ex. `https://ntfy-jg.mywire.org:8088` |
+| URL serveur | Ex. `https://ntfy.example.org` |
 | Topic | Ex. `heating-advisor` |
 | Token | Généré avec `ntfy token add` (chiffré en AES) |
 
@@ -827,7 +827,7 @@ Trois couleurs (`BLUE`, `WHITE`, `RED`), deux périodes chacune (`HP`, `HC`).
 | Clé | Description |
 |---|---|
 | `enabled` | Active l'intégration HA |
-| `url` | URL de l'instance HA (ex. `http://192.168.1.2:8123`) |
+| `url` | URL de l'instance HA (ex. `http://192.168.1.10:8123`) |
 | `token` | Token d'accès longue durée (chiffré en AES en config) |
 | `poele_entity_id` | Entité climate du poêle dans HA |
 | `auto_control` | Pilotage automatique ON/OFF selon la recommandation J+1 |
@@ -848,7 +848,7 @@ Trois couleurs (`BLUE`, `WHITE`, `RED`), deux périodes chacune (`HP`, `HC`).
 | Clé | Description |
 |---|---|
 | `enabled` | Active les notifications push |
-| `url` | URL du serveur Ntfy (ex. `https://ntfy-jg.mywire.org:8088`) |
+| `url` | URL du serveur Ntfy (ex. `https://ntfy.example.org`) |
 | `topic` | Topic Ntfy (ex. `heating-advisor`) |
 | `token` | Token d'accès Ntfy (chiffré en AES) |
 

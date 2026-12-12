@@ -4,10 +4,10 @@
 # ============================================================
 
 LOCATION = {
-    "city": "Verrière-le-Buisson",
-    "postal_code": "91370",
-    "latitude": 48.7484,
-    "longitude": 2.2655,
+    "city": "Paris",
+    "postal_code": "75001",
+    "latitude": 48.8566,
+    "longitude": 2.3522,
     # IP du NAS pour le lien dans les emails (accès local)
     "nas_ip": "192.168.1.2",
     "nas_port": 8888,
@@ -20,10 +20,10 @@ LOCATION = {
 OBSERVATIONS = {
     # 1. Infoclimat open data (infoclimat.fr/opendata)
     "infoclimat_token": "",               # clé d'API (chiffrée)
-    "infoclimat_stations": ["ME113", "00089"],  # Massy Vilgénis (2 km), Villemoisson-sur-Orge (8 km)
+    "infoclimat_stations": [],             # identifiants de stations, la plus proche en premier
     # 2. Météo-France, API « Données d'observation » (portail-api.meteofrance.fr)
     "meteofrance_application_id": "",     # « Application ID » du portail (chiffré)
-    "meteofrance_stations": ["78640001", "91027002"],  # Villacoublay (5 km), Orly (10 km)
+    "meteofrance_stations": [],            # identifiants de stations, la plus proche en premier
     "meteofrance_subscription_end": "2028-11-01",      # rappel ntfy 30 j et 7 j avant
     "max_age_minutes": 90,                # mesure plus ancienne ignorée
 }
@@ -152,7 +152,7 @@ AUTH = {
 # ── Notifications push Ntfy ──────────────────────────────────
 NTFY = {
     "enabled": False,
-    "url": "https://ntfy-jg.mywire.org:8088",  # URL de ton instance Ntfy
+    "url": "",                                   # URL de ton instance Ntfy
     "topic": "heating-advisor",                  # topic Ntfy
     "token": "",                                 # token d'accès (ntfy token add ...)
 }
@@ -208,9 +208,9 @@ EMAIL = {
     "smtp_host": "smtp.gmail.com",
     "smtp_port": 587,
     "smtp_login": "",     # login SMTP (si vide, utilise sender) — utile pour Brevo etc.
-    "sender": "hays.jg@gmail.com",
+    "sender": "",
     "app_password": "REMPLACER_PAR_MOT_DE_PASSE_APP",  # mot de passe d'application Gmail
-    "recipients": ["hays.jg@gmail.com"],
+    "recipients": [],
     "notify_hour": 20,    # heure d'envoi automatique (0-23)
     "notify_minute": 0,   # minute d'envoi automatique (0-59)
 }

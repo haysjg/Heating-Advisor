@@ -462,7 +462,7 @@ def _measurements(observations: dict) -> tuple[str | None, list]:
     Toutes les stations sont interrogées : il faut leurs mesures pour choisir la plus fraîche
     et pour apprendre l'écart avec la référence."""
     reference, found_all = None, []
-    # Infoclimat d'abord : la station de Massy (2 km) est la plus représentative de la maison
+    # Infoclimat d'abord : la station la plus proche est la plus représentative de la maison
     ic_token = decrypt_password(observations.get("infoclimat_token", ""))
     ic_stations = observations.get("infoclimat_stations") or []
     if ic_token and ic_stations:

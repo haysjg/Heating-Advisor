@@ -819,7 +819,7 @@
         <div class="form-group">
           <label>URL du serveur Ntfy</label>
           <input type="text" id="ntfy_url" value="{{ config.NTFY.url }}">
-          <span class="hint">Ex : https://ntfy-jg.mywire.org:8088</span>
+          <span class="hint">Ex : https://ntfy.example.org</span>
         </div>
         <div class="form-group">
           <label>Topic</label>
@@ -960,7 +960,7 @@
         </div>
         <div class="form-group" style="grid-column: 1 / -1">
           <label>URL publique (optionnel)</label>
-          <input type="text" id="public_url" placeholder="https://nas-jg.mywire.org:8443"
+          <input type="text" id="public_url" placeholder="https://nas.example.org:8443"
                  value="{{ config.LOCATION.get('public_url', '') }}">
           <span class="hint">Inclure le port si nécessaire. Utilisée dans les emails à la place de l'IP locale.</span>
         </div>
