@@ -2,23 +2,42 @@
 
 Application Flask de recommandation de chauffage. Compare en temps réel le coût horaire de la **climatisation réversible** et du **poêle à granulés** en fonction de la météo et des tarifs EDF Tempo, et pilote automatiquement le poêle via Home Assistant.
 
+![Accueil : d'où vient la chaleur](docs/img/accueil.png)
+
+---
+
+## Fonctionnalités
+
+- **Recommandation en temps réel** : clim, poêle ou rien, selon la météo, la couleur Tempo et le coût horaire de chaque source.
+- **Thermostat automatique** du poêle à granulés via Home Assistant, avec démarrage optimisé le matin et prise en compte de la présence.
+- **Flux d'énergie** sur l'accueil : sources → appareils → maison, avec la dépense du jour de chaque appareil et le ruban de la journée.
+- **Radiateurs** pilotés les jours Tempo Rouge, ou simplement suivis.
+- **Stock de granulés** (`/stock`) et remplissage du poêle en un geste.
+- **Électricité** (`/electricity`) : consommation Linky, comparatif des options tarifaires.
+- **Statistiques et rapports** (`/statistics`, `/reports`), **mode Absence** (`/absence`), **notifications push** (Ntfy), connexion avec double authentification (TOTP).
+
+![Ruban de la journée, piste par radiateur](docs/img/ruban.png)
+
 ---
 
 ## Table des matières
 
 1. [Architecture](#architecture)
 2. [Accueil : flux d'énergie](#accueil--flux-dénergie)
-2. [Règles métier](#règles-métier)
-3. [Modules](#modules)
-4. [Thermostat automatique](#thermostat-automatique)
-5. [Détection de présence](#détection-de-présence)
-6. [Mode Absence](#mode-absence)
-7. [Notifications push](#notifications-push)
-8. [Suivi électricité (IMAP)](#suivi-électricité-imap)
-   - [Compteur Linky et comparatif des options](#compteur-linky-et-comparatif-des-options)
-9. [API REST](#api-rest)
-10. [Configuration](#configuration)
-11. [Déploiement](#déploiement)
+3. [Règles métier](#règles-métier)
+4. [Modules](#modules)
+5. [Thermostat automatique](#thermostat-automatique)
+   - [Démarrage optimisé](#démarrage-optimisé)
+6. [Détection de présence](#détection-de-présence)
+7. [Mode Absence](#mode-absence)
+8. [Notifications push](#notifications-push)
+9. [Double authentification (TOTP)](#double-authentification-totp)
+10. [Suivi électricité (IMAP)](#suivi-électricité-imap)
+    - [Compteur Linky et comparatif des options](#compteur-linky-et-comparatif-des-options)
+11. [API REST](#api-rest)
+12. [Icônes](#icônes)
+13. [Configuration](#configuration)
+14. [Déploiement](#déploiement)
 
 ---
 
