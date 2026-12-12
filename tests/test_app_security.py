@@ -133,6 +133,24 @@ def test_deconnecter_tous_les_appareils(app_module, client):
     assert client.get("/api/thermostat/state").status_code != 401
 
 
+def test_changement_mot_de_passe_limite_les_essais(client):
+    """Un cookie de session volé ne permet pas de deviner le mot de passe actuel à volonté."""
+    _login(client)
+    codes = [client.post("/api/auth/change-password",
+                         json={"current_password": f"essai-{i}", "new_password": "nouveau-mdp"},
+                         headers=FETCH).status_code for i in range(6)]
+    assert codes == [403] * 5 + [429]
+
+
+# ── En-têtes de sécurité ─────────────────────────────────────────────────
+
+@pytest.mark.parametrize("path", ["/login", "/api/data"])
+def test_en_tetes_de_securite(client, path):
+    resp = client.get(path)
+    assert resp.headers["X-Content-Type-Options"] == "nosniff"
+    assert resp.headers["Referrer-Policy"] == "same-origin"
+
+
 # ── Compte à rebours du thermostat ────────────────────────────────────────
 
 def test_etat_thermostat_donne_prochaine_evaluation(client, app_module, monkeypatch):

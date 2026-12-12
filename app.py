@@ -304,6 +304,17 @@ def require_login():
         return jsonify({"error": "Requête refusée : rechargez la page puis réessayez"}), 403
 
 
+@app.after_request
+def security_headers(resp):
+    # Pas de devinette du type MIME (un JSON ne s'exécute jamais en script) ; l'URL des pages
+    # (paramètre next, chemins internes) n'est pas transmise aux sites externes.
+    # Pas d'interdiction d'iframe : une carte Home Assistant peut intégrer l'appli, et le cookie
+    # SameSite=Lax n'est de toute façon pas envoyé dans une iframe d'un site tiers.
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("Referrer-Policy", "same-origin")
+    return resp
+
+
 @app.route("/login", methods=["GET", "POST"])
 @limiter.limit("10 per minute", methods=["POST"])
 def login():
@@ -365,6 +376,7 @@ def change_password_page():
 
 
 @app.route("/api/auth/change-password", methods=["POST"])
+@limiter.limit("5 per minute")  # un cookie de session volé ne doit pas permettre de deviner le mot de passe
 def api_change_password():
     data = request.get_json(force=True)
     current = data.get("current_password", "")

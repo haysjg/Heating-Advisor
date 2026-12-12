@@ -615,6 +615,8 @@ Optionnelle, activée depuis `/config#compte` → **🛡️ Double authentificat
   sudo docker exec heating-advisor python scripts/disable_mfa.py && sudo docker restart heating-advisor
   ```
 
+Autres protections du compte : connexion limitée à 10 essais/min, changement de mot de passe à 5 essais/min (un cookie de session volé ne suffit pas à deviner le mot de passe actuel), en-tête anti-CSRF exigé sur toute requête qui modifie l'état, en-têtes `X-Content-Type-Options: nosniff` et `Referrer-Policy: same-origin` sur toutes les réponses. L'appli peut être intégrée en iframe (carte Home Assistant) : le cookie `SameSite=Lax` n'est pas envoyé dans l'iframe d'un site tiers.
+
 ---
 
 ## Suivi électricité (IMAP)
