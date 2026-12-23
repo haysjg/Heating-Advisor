@@ -167,6 +167,11 @@ main {
 .sidebar-sticky {
   position: sticky;
   top: 1rem;
+  /* Panneau plus haut que l'écran : défilement interne, sinon le bas reste inaccessible */
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148,163,184,0.35) transparent;
   background: linear-gradient(180deg, var(--surface-top), var(--bg2) 120px);
   border: 1px solid var(--border);
   border-radius: var(--radius);
