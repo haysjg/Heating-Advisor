@@ -170,6 +170,12 @@
     {{ device_row('poele', 'flame', 'Poêle', 'poele') }}
     {% if config.HOME_ASSISTANT.get('clim_entity_id') and config.HOME_ASSISTANT.get('clim_entity_id')|length > 0 %}
     {{ device_row('clim', 'snowflake', 'Clim', 'clim') }}
+    <div class="poele-switch" role="group" aria-label="Basculer sur le poêle" hidden>
+      <span class="poele-switch-title">{{ icon('repeat') }}<span class="poele-switch-label">Basculer sur le poêle</span></span>
+      <div class="poele-switch-options"></div>
+      <span class="poele-switch-reason" hidden></span>
+      <button type="button" class="poele-switch-cancel" onclick="cancelPoeleSwitch()" hidden>Annuler</button>
+    </div>
     {% endif %}
     {% for r in radiateurs_info if r.controlled %}
     {{ device_row(r.entity_id, 'heater', r.name, 'radiateur') }}
@@ -183,7 +189,7 @@
     {% endfor %}
   </div>
   {% if config.THERMOSTAT.enabled %}
-  <p class="device-note">Une action manuelle suspend le thermostat {{ config.THERMOSTAT.get('manual_off_suspend_hours', 4) }} h.</p>
+  <p class="device-note">Éteindre le poêle ou la clim à la main suspend le thermostat {{ config.THERMOSTAT.get('manual_off_suspend_hours', 4) }} h.</p>
   {% endif %}
 {% endmacro %}
 

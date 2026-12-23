@@ -2,6 +2,7 @@
 Thermostat automatique — pilotage du poêle basé sur la température intérieure.
 """
 import logging
+import math
 import os
 from datetime import datetime, timedelta
 
@@ -20,9 +21,11 @@ ALERT_RESEND_HOURS = 4          # délai min entre deux alertes (heures)
 COMMAND_ALERT_THRESHOLD = 3     # commandes HA consécutives en échec avant alerte ntfy
 
 
-# Clés modifiées uniquement par l'utilisateur (page /absence). Le thermostat travaille sur une copie
+# Clés modifiées uniquement par l'utilisateur (page /absence, bascule sur le poêle). Le thermostat travaille sur une copie
 # de l'état lue en début de check : ses sauvegardes ne doivent jamais écraser ces clés.
-USER_KEYS = ("vacation_start", "vacation_end", "absent", "absence_schedules")
+USER_KEYS = ("vacation_start", "vacation_end", "absent", "absence_schedules", "forced_poele_until")
+
+FORCED_POELE_HOURS = (2, 4, 6, 8)   # durées proposées par « Basculer sur le poêle », en plus de la fin de plage
 
 
 def _load_state() -> dict:
@@ -428,6 +431,106 @@ def minutes_until_schedule_end(cfg: dict) -> float | None:
     return (end - now).total_seconds() / 60
 
 
+# ── Bascule manuelle clim → poêle ─────────────────────────────────
+
+
+def forced_poele_until(state: dict | None = None) -> datetime | None:
+    """Fin du forçage « poêle » en cours, None sans forçage ou s'il est échu."""
+    raw = (_load_state() if state is None else state).get("forced_poele_until")
+    try:
+        until = datetime.fromisoformat(raw) if raw else None
+    except (TypeError, ValueError):
+        return None
+    return until if until and datetime.now() < until else None
+
+
+def set_forced_poele(until: datetime) -> None:
+    """Le poêle remplace la clim dans la recommandation jusqu'à `until`."""
+    _update_user_state(forced_poele_until=until.isoformat())
+
+
+def clear_forced_poele() -> None:
+    """Fin du forçage : le thermostat suit de nouveau la recommandation."""
+    if _load_state().get("forced_poele_until"):
+        _update_user_state(forced_poele_until=None)
+
+
+def poele_switch_options(thermostat_cfg: dict) -> list:
+    """Durées de la bascule sur le poêle : 2/4/6/8 h si elles tiennent dans la plage du jour, puis la fin de plage."""
+    now = datetime.now()
+    minutes_left = minutes_until_schedule_end(thermostat_cfg)
+    end = now + timedelta(minutes=minutes_left) if minutes_left is not None else None
+    options = []
+    for hours in FORCED_POELE_HOURS:
+        until = now + timedelta(hours=hours)
+        fits = end is not None and until <= end
+        options.append({"duration": str(hours), "label": f"{hours} h", "until": until if fits else None})
+    label = f"Fin ({end:%Hh%M})" if end else "Fin de plage"
+    options.append({"duration": "end", "label": label, "until": end})
+    return options
+
+
+def poele_switch_blocker(thermostat_cfg: dict, recommendation: str | None, indoor: dict | None,
+                         poele_state: dict | None, clim_state: dict | None, presence: str | None) -> str | None:
+    """Raison pour laquelle la bascule manuelle clim → poêle est indisponible, None si elle est possible.
+
+    Mêmes règles que la transition automatique clim → poêle de check_and_apply.
+    """
+    if not thermostat_cfg.get("enabled"):
+        return "Thermostat désactivé"
+    if is_on_vacation():
+        return "Mode vacances actif"
+    if is_in_absence_schedule():
+        return "Horaire d'absence en cours"
+
+    def _status(entity):
+        value = (entity or {}).get("state")
+        return None if value in (None, "unavailable", "unknown") else value
+
+    poele, clim = _status(poele_state), _status(clim_state)
+    if poele is None:
+        return "Poêle indisponible"
+    if poele != "off":
+        return "Poêle déjà allumé"
+    if clim is None:
+        return "Clim indisponible"
+    if clim == "off":
+        return "Clim éteinte"
+
+    minutes_left = minutes_until_schedule_end(thermostat_cfg)
+    if minutes_left is None:
+        return "Hors plage de chauffe"
+    late_window = thermostat_cfg.get("poele_no_start_before_end_minutes", 60)
+    if minutes_left <= late_window:
+        return f"Fin de plage dans moins de {late_window} min"
+
+    if presence == "away":
+        return "Tout le monde est absent"
+    if presence == "nearby" and datetime.now().hour >= thermostat_cfg.get("nearby_no_ignition_after", 20):
+        return "Retour à la maison attendu"
+    if recommendation not in ("poele", "clim", "unknown"):
+        return "Aucun chauffage recommandé"
+
+    if not indoor or indoor.get("temperature") is None:
+        return "Température intérieure indisponible"
+    if felt_temperature(indoor["temperature"], indoor.get("humidity"), thermostat_cfg) >= thermostat_cfg.get("temp_off", 22.9):
+        return "Température cible déjà atteinte"
+
+    # Clim allumée hors appli et pas encore vue par le thermostat : heure d'allumage lue dans HA
+    state = _load_state()
+    last_on = None
+    if state.get("state") == "on" and state.get("active_system") == "clim":
+        raw = _get_system_timestamp(state, "clim", "on")
+        last_on = datetime.fromisoformat(raw) if raw else None
+    else:
+        last_on = _ha_changed_at(clim_state) or datetime.now()
+    if last_on:
+        remaining = thermostat_cfg.get("min_on_minutes_clim", 15) - (datetime.now() - last_on).total_seconds() / 60
+        if remaining > 0:
+            return f"Clim allumée depuis peu, possible dans {math.ceil(remaining)} min"
+    return None
+
+
 def felt_temperature(temp: float, humidity: float, cfg: dict) -> float:
     """Calcule la température ressentie en tenant compte de l'humidité."""
     if not cfg.get("use_felt_temperature") or humidity is None:
@@ -631,6 +734,12 @@ def check_and_apply(ha_cfg: dict, thermostat_cfg: dict, recommendation: str, ema
 
     state = _load_state()
 
+    # Bascule manuelle : seule la recommandation change, toutes les autres règles s'appliquent
+    forced_until = forced_poele_until(state)
+    if forced_until and recommendation in ("clim", "unknown"):
+        logger.info("Thermostat : poêle forcé jusqu'à %s (recommandation : %s)", forced_until.strftime("%Hh%M"), recommendation)
+        recommendation = "poele"
+
     # ── Chevauchement clim → poêle : vérification expiration ────
     clim_overlap_str = state.get("clim_overlap_until")
     if clim_overlap_str:
@@ -756,6 +865,11 @@ def check_and_apply(ha_cfg: dict, thermostat_cfg: dict, recommendation: str, ema
             else:
                 logger.info("Thermostat : clim allumée manuellement, synchronisation état → on")
             state = {**state, "state": "on", "active_system": "clim", "suspended_until": None}
+            if forced_until:
+                logger.info("Thermostat : fin du forçage poêle (clim allumée manuellement)")
+                clear_forced_poele()
+                state = {**state, "forced_poele_until": None}
+                forced_until, recommendation = None, "clim"
             _update_system_timestamp(state, "clim", "on", _ha_changed_at(clim_state))
             _save_state(state)
             current = "on"
@@ -777,6 +891,11 @@ def check_and_apply(ha_cfg: dict, thermostat_cfg: dict, recommendation: str, ema
             elif active_system == "poele" and clim_real_on:
                 logger.info("Thermostat : transition manuelle poêle → clim détectée")
                 state = {**state, "active_system": "clim"}
+                if forced_until:
+                    logger.info("Thermostat : fin du forçage poêle (transition manuelle vers la clim)")
+                    clear_forced_poele()
+                    state = {**state, "forced_poele_until": None}
+                    forced_until, recommendation = None, "clim"
                 _update_system_timestamp(state, "clim", "on")
                 _save_state(state)
                 active_system = "clim"
@@ -796,6 +915,10 @@ def check_and_apply(ha_cfg: dict, thermostat_cfg: dict, recommendation: str, ema
                     "Thermostat : %s éteint manuellement, suspension %dh jusqu'à %s",
                     _system_label(prev_system), suspend_hours, suspended_until[:16].replace("T", " "),
                 )
+                if forced_until and prev_system == "poele":
+                    logger.info("Thermostat : fin du forçage poêle (poêle éteint manuellement)")
+                    clear_forced_poele()
+                    state = {**state, "forced_poele_until": None}
                 state = {
                     **state,
                     "state": "off",
@@ -1132,7 +1255,8 @@ def check_and_apply(ha_cfg: dict, thermostat_cfg: dict, recommendation: str, ema
                         _save_state(new_state)
                         ntfy_send(
                             "🔥 Transition → poêle",
-                            f"Poêle allumé, clim maintenue {overlap_min} min le temps de la montée en température. Intérieur : {temp:.1f}°C.",
+                            f"Poêle allumé, clim maintenue {overlap_min} min le temps de la montée en température. Intérieur : {temp:.1f}°C."
+                            + (f" Bascule manuelle : poêle jusqu'à {forced_until:%Hh%M}." if forced_until else ""),
                             ntfy_cfg,
                         )
                     else:

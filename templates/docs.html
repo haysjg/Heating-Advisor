@@ -313,6 +313,22 @@
       </div>
 
       <div class="rule">
+        <div class="rule-title">Bascule manuelle clim → poêle</div>
+        <div class="rule-desc">
+          Le panneau Contrôles permet de basculer sur le poêle pour 2, 4, 6, 8 h ou jusqu'à la fin de plage.
+          Pendant cette fenêtre, le poêle remplace la clim dans la recommandation ; toutes les autres règles
+          restent actives (chevauchement, température cible, surchauffe, absence, fin de plage).
+          Les durées sont grisées, avec la raison, quand la bascule n'est pas possible.
+          Annuler, éteindre le poêle ou allumer la clim à la main met fin à la bascule.
+        </div>
+        <div class="rule-example">
+          Exemple : bascule de 4 h à 14h → poêle allumé, clim coupée après le chevauchement ; à
+          {{ config.THERMOSTAT.temp_off }}°C le poêle s'éteint, il se rallume sous {{ config.THERMOSTAT.temp_on }}°C ;
+          à 18h, retour au choix automatique.
+        </div>
+      </div>
+
+      <div class="rule">
         <div class="rule-title">Seuil de confort clim : hystérésis {{ config.THERMOSTAT.get('clim_comfort_hysteresis', 1.0) }}°C</div>
         <div class="rule-desc">
           Le poêle prend le relais sous {{ config.CLIM.comfort_min_temp }}°C extérieur. Une fois allumé,

@@ -126,6 +126,75 @@ function controlClim(action) {
   return _controlDevice('clim', endpoint, action, 'Clim', updateClimStatus, _refreshDashboard);
 }
 
+// Bascule clim → poêle pour une durée : le serveur décide des durées possibles et de la raison du blocage
+let _poeleSwitchBusy = false;
+let _poeleSwitchShown = null;  // dernier statut affiché : boutons recréés seulement s'il change (clic, focus)
+let _poeleSwitchSeq = 0;       // ignore une réponse dépassée par une demande plus récente
+
+function renderPoeleSwitch(s) {
+  const key = JSON.stringify(s);
+  if (_poeleSwitchBusy || key === _poeleSwitchShown) return;
+  _poeleSwitchShown = key;
+  document.querySelectorAll('.poele-switch').forEach(box => {
+    box.hidden = false;
+    box.classList.toggle('is-forced', !!s.forced_until);
+    box.querySelector('.poele-switch-label').textContent =
+      s.forced_until ? `Poêle forcé jusqu'à ${s.forced_until}` : 'Basculer sur le poêle';
+    const options = box.querySelector('.poele-switch-options');
+    options.hidden = !!s.forced_until;
+    options.replaceChildren(...s.options.map(o => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'poele-switch-option';
+      btn.textContent = o.label;
+      btn.disabled = !o.available;
+      if (!o.available) btn.title = s.blocker || 'Au-delà de la fin de plage';
+      btn.addEventListener('click', () => switchToPoele(o.duration));
+      return btn;
+    }));
+    const reason = box.querySelector('.poele-switch-reason');
+    reason.textContent = s.blocker || '';
+    reason.hidden = !s.blocker || !!s.forced_until;
+    box.querySelector('.poele-switch-cancel').hidden = !s.forced_until;
+  });
+}
+
+async function updatePoeleSwitch() {
+  if (!document.querySelector('.poele-switch')) return;
+  const seq = ++_poeleSwitchSeq;
+  try {
+    const response = await fetch('/api/thermostat/poele-switch');
+    const status = response.ok ? await response.json() : null;
+    if (status && seq === _poeleSwitchSeq) renderPoeleSwitch(status);
+  } catch (e) {
+    console.warn('Erreur mise à jour bascule poêle:', e);
+  }
+}
+
+async function switchToPoele(duration) {
+  if (_poeleSwitchBusy) return;
+  _poeleSwitchBusy = true;
+  document.querySelectorAll('.poele-switch-option').forEach(b => { b.disabled = true; });
+  try {
+    await _controlDevice('poele', `/api/thermostat/poele-switch/${duration}`, 'on', 'Poêle', updatePoeleStatus, _refreshDashboard);
+  } finally {
+    _poeleSwitchBusy = false;
+    _poeleSwitchShown = null;  // boutons désactivés au clic : à redessiner même si le statut n'a pas changé
+    updatePoeleSwitch();
+  }
+}
+
+async function cancelPoeleSwitch() {
+  try {
+    const response = await fetch('/api/thermostat/poele-switch', { method: 'DELETE' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    showToast('Retour au choix automatique', 'success');
+  } catch (e) {
+    showToast('Annulation impossible', 'error');
+  }
+  updatePoeleSwitch();
+}
+
 function controlRadiateur(entityId, action) {
   const endpoint = `/api/radiateurs/turn_${action}/${encodeURIComponent(entityId)}`;
   return _controlDevice(entityId, endpoint, action, 'Radiateur', () => updateRadiateurStatus(entityId));
@@ -873,6 +942,7 @@ function updateControlPanel(data) {
   if (data.poele_state != null) renderPoeleStatus(data.poele_state);
   if (data.clim_state != null) renderClimStatus(data.clim_state);
   (data.radiateurs || []).forEach(r => renderRadiateurStatus(r.entity_id, r));
+  updatePoeleSwitch();
 }
 
 function showToast(message, type = 'info') {
@@ -1682,6 +1752,7 @@ async function renderSparklines() {
 
 document.addEventListener('DOMContentLoaded', () => {
   updateAmbiance();
+  updatePoeleSwitch();
   renderDial();
   renderWeatherScene();
   renderSparklines();

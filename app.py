@@ -9,6 +9,7 @@ import logging
 import os
 import re
 import secrets as _secrets
+import threading
 from datetime import date, datetime, timedelta
 from flask import Flask, render_template, jsonify, request, session, redirect, url_for
 from itsdangerous import BadSignature, URLSafeTimedSerializer
@@ -72,21 +73,25 @@ def _update_managed_off(add: list = (), remove: list = ()) -> None:
 def _suspend_thermostat_after_manual_off(entity_type: str) -> None:
     """Suspend thermostat for configured hours after manual off."""
     try:
-        state = thermostat_module.get_state()
-        suspend_hours = config.THERMOSTAT.get("manual_off_suspend_hours", 4)
-        suspended_until = (datetime.now() + timedelta(hours=suspend_hours)).isoformat()
+        # Un passage du thermostat en cours réécrirait l'état lu avant l'extinction
+        with _thermostat_run_lock:
+            state = thermostat_module.get_state()
+            suspend_hours = config.THERMOSTAT.get("manual_off_suspend_hours", 4)
+            suspended_until = (datetime.now() + timedelta(hours=suspend_hours)).isoformat()
 
-        # Capturer le système actif pour mettre à jour le bon timestamp
-        active_sys = state.get("active_system", entity_type)
-        new_state = {
-            **state,
-            "state": "off",
-            "active_system": None,
-            "suspended_until": suspended_until,
-        }
-        thermostat_module._update_system_timestamp(new_state, active_sys, "off")
-        thermostat_module._save_state(new_state)
-        logger.info("Manual off %s - thermostat suspended until %s", entity_type, suspended_until)
+            # Capturer le système actif pour mettre à jour le bon timestamp
+            active_sys = state.get("active_system", entity_type)
+            new_state = {
+                **state,
+                "state": "off",
+                "active_system": None,
+                "suspended_until": suspended_until,
+            }
+            thermostat_module._update_system_timestamp(new_state, active_sys, "off")
+            thermostat_module._save_state(new_state)
+            logger.info("Manual off %s - thermostat suspended until %s", entity_type, suspended_until)
+            if entity_type == "poele":
+                thermostat_module.clear_forced_poele()
     except Exception as e:
         logger.error("Erreur suspension thermostat : %s", e)
 
@@ -778,8 +783,17 @@ def _record_diagnose():
         logger.error("Diagnose record échoué : %s", e)
 
 
+# Un seul passage à la fois : job planifié et bascule manuelle sur le poêle
+_thermostat_run_lock = threading.RLock()
+
+
 def _run_thermostat():
     """Vérifie la température intérieure et pilote le poêle via le thermostat."""
+    with _thermostat_run_lock:
+        _run_thermostat_locked()
+
+
+def _run_thermostat_locked():
     try:
         data = get_analysis()
         recommendation = data.get("recommendation", {}).get("system", "none")
@@ -1864,6 +1878,81 @@ def api_thermostat_resume():
         _scheduler.modify_job("thermostat_job", next_run_time=datetime.now(_scheduler.timezone))
     except Exception:
         pass
+    return jsonify({"status": "ok"})
+
+
+def _poele_switch_blocker() -> str | None:
+    """Raison empêchant la bascule manuelle clim → poêle maintenant, None si elle est possible."""
+    return thermostat_module.poele_switch_blocker(
+        config.THERMOSTAT,
+        (get_analysis().get("recommendation") or {}).get("system"),
+        ha_client.get_indoor_climate(config.HOME_ASSISTANT),
+        ha_client.get_state(config.HOME_ASSISTANT),
+        ha_client.get_clim_state(config.HOME_ASSISTANT),
+        _presence_status(),
+    )
+
+
+@app.route("/api/thermostat/poele-switch")
+def api_poele_switch_status():
+    """Bascule clim → poêle : forçage en cours, durées proposées, raison si indisponible."""
+    if not ha_client.is_configured(config.HOME_ASSISTANT) or not ha_client.is_clim_configured(config.HOME_ASSISTANT):
+        return jsonify({"error": "Poêle ou clim non configuré"}), 400
+    try:
+        forced = thermostat_module.forced_poele_until()
+        blocker = _poele_switch_blocker()
+        return jsonify({
+            "forced_until": forced.strftime("%Hh%M") if forced else None,
+            "blocker": blocker,
+            "options": [
+                {"duration": o["duration"], "label": o["label"], "available": blocker is None and o["until"] is not None}
+                for o in thermostat_module.poele_switch_options(config.THERMOSTAT)
+            ],
+        })
+    except Exception as e:
+        return _internal_error(e)
+
+
+@app.route("/api/thermostat/poele-switch/<duration>", methods=["POST"])
+def api_poele_switch(duration):
+    """Bascule de la clim vers le poêle pour 2/4/6/8 h ou jusqu'à la fin de plage (`end`).
+
+    Le forçage est enregistré puis le thermostat exécuté : c'est sa transition clim → poêle habituelle
+    (chevauchement compris) qui allume le poêle."""
+    if not ha_client.is_configured(config.HOME_ASSISTANT) or not ha_client.is_clim_configured(config.HOME_ASSISTANT):
+        return jsonify({"error": "Poêle ou clim non configuré"}), 400
+    try:
+        with _thermostat_run_lock:
+            option = next((o for o in thermostat_module.poele_switch_options(config.THERMOSTAT)
+                           if o["duration"] == duration), None)
+            if option is None:
+                return jsonify({"error": "Durée inconnue"}), 400
+            blocker = _poele_switch_blocker()
+            if blocker is None and option["until"] is None:
+                blocker = "Durée au-delà de la fin de plage"
+            if blocker:
+                return jsonify({"error": f"Bascule impossible : {blocker}"}), 409
+            # Clim allumée hors appli : le thermostat doit d'abord l'adopter, sinon il prendrait
+            # cet allumage pour une action manuelle postérieure à la bascule et l'annulerait
+            if thermostat_module.get_state().get("active_system") != "clim":
+                _run_thermostat()
+            thermostat_module.set_forced_poele(option["until"])
+            _run_thermostat()
+            if thermostat_module.get_state().get("active_system") != "poele":
+                thermostat_module.clear_forced_poele()
+                return jsonify({"error": "Le poêle n'a pas pu être allumé, la clim reste en service"}), 502
+        logger.info("Bascule manuelle clim → poêle jusqu'à %s", option["until"].strftime("%Hh%M"))
+        return jsonify({"status": "ok", "forced_until": option["until"].strftime("%Hh%M")})
+    except Exception as e:
+        return _internal_error(e)
+
+
+@app.route("/api/thermostat/poele-switch", methods=["DELETE"])
+def api_poele_switch_cancel():
+    """Annule le forçage : le thermostat suit de nouveau la recommandation (durée minimale du poêle respectée)."""
+    with _thermostat_run_lock:
+        thermostat_module.clear_forced_poele()
+    logger.info("Bascule manuelle clim → poêle annulée")
     return jsonify({"status": "ok"})
 
 

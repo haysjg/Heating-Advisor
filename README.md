@@ -424,6 +424,8 @@ Un poêle ou une clim allumé hors de l'appli (ou pendant que le thermostat est 
 | `manual_off_suspend_hours` | Suspension du thermostat après extinction manuelle |
 | `use_felt_temperature` | Utilise la température ressentie (corrigée par l'humidité) |
 
+**Bascule manuelle clim → poêle** : le panneau Contrôles propose 2, 4, 6, 8 h ou la fin de plage. Le forçage (`forced_poele_until` dans `thermostat_state.json`) ne remplace que la recommandation « clim » par « poêle » ; la transition est celle du thermostat (chevauchement compris) et toutes les autres règles s'appliquent : le poêle s'éteint à `temp_off` et se rallume sous `temp_on` pendant la fenêtre. Dans la dernière heure de plage, un poêle éteint n'est pas rallumé, la clim prend le relais. La bascule est refusée, avec sa raison, si le poêle est déjà allumé, la clim éteinte ou allumée depuis moins de `min_on_minutes_clim`, la cible atteinte, hors plage ou à moins de `poele_no_start_before_end_minutes` de sa fin, en cas d'absence ou de vacances, si aucun chauffage n'est recommandé, ou si le thermostat, la sonde ou un appareil est indisponible. Annulation, extinction manuelle du poêle ou allumage manuel de la clim mettent fin au forçage.
+
 **Consigne de la clim** : quand l'appli allume la clim (thermostat ou bouton ON du dashboard), elle lui envoie `temp_off` comme consigne. Si `temp_off` est modifié (dashboard ou `/config`) pendant que cette clim chauffe, la nouvelle consigne lui est renvoyée aussitôt. Une clim allumée hors de l'appli (télécommande, appli Sensibo, HA) garde toujours sa propre consigne.
 
 ### Température ressentie
@@ -734,6 +736,9 @@ le numéro PDL (14 chiffres ; espaces, tirets et points tolérés) et la clé d'
 | `POST /api/thermostat/toggle` | Active/désactive le thermostat (contrôle immédiat à l'activation) |
 | `POST /api/thermostat/resume` | Annule la suspension du thermostat |
 | `POST /api/thermostat/check-now` | Force une évaluation immédiate du thermostat |
+| `GET /api/thermostat/poele-switch` | Bascule clim → poêle : forçage en cours, durées proposées, raison si indisponible |
+| `POST /api/thermostat/poele-switch/<durée>` | Bascule sur le poêle pour `2`, `4`, `6`, `8` (heures) ou `end` (fin de plage) |
+| `DELETE /api/thermostat/poele-switch` | Annule la bascule, retour au choix automatique |
 | `POST /api/thermostat/thresholds` | Modifie les seuils `{ "temp_on": 19.5, "temp_off": 21 }` (widget « Température de confort » du dashboard) |
 | `GET /api/thermostat/vacation` | Dates d'absence programmées |
 | `POST /api/thermostat/vacation` | Programme une absence |
