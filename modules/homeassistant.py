@@ -23,6 +23,12 @@ READ_TIMEOUT = 5         # lecture d'état (HA local)
 SERVICE_TIMEOUT = 15     # appel de service (peut transiter par le cloud du fabricant)
 STATES_TTL_SECONDS = 5   # durée de validité de l'instantané de tous les états
 
+CLIM_OFF_SENDS = 3           # la clim ne confirme pas l'ordre infrarouge du Sensibo : extinction répétée
+CLIM_OFF_REPEAT_SECONDS = 5  # écart entre deux envois
+
+_clim_off_lock = threading.Lock()
+_clim_off_cancel = threading.Event()  # répétitions en cours, annulées par un rallumage ou une nouvelle extinction
+
 _states_lock = threading.Lock()
 _states_cache = {"url": None, "at": 0.0, "states": {}}
 
@@ -518,6 +524,7 @@ def turn_on_clim(cfg: dict, target_temp: float) -> bool:
         return False
     try:
         entity_id = cfg["clim_entity_id"]
+        _cancel_clim_off_repeats()
         _request(
             f"{cfg['url'].rstrip('/')}/api/services/climate/set_hvac_mode",
             cfg["token"],
@@ -556,19 +563,56 @@ def set_clim_temperature(cfg: dict, target_temp: float) -> bool:
         return False
 
 
+def _cancel_clim_off_repeats() -> threading.Event:
+    """Annule les répétitions en cours (attend la fin d'un envoi déjà parti) et retourne
+    le signal d'annulation de la série suivante."""
+    global _clim_off_cancel
+    with _clim_off_lock:
+        _clim_off_cancel.set()
+        _clim_off_cancel = threading.Event()
+        return _clim_off_cancel
+
+
+def _send_clim_off(cfg: dict) -> None:
+    _request(
+        f"{cfg['url'].rstrip('/')}/api/services/climate/turn_off",
+        cfg["token"],
+        method="POST",
+        body={"entity_id": cfg["clim_entity_id"]},
+    )
+
+
+def _repeat_clim_off(cfg: dict, cancel: threading.Event) -> None:
+    """Renvoie l'extinction, sauf si la clim a été rallumée entre-temps (par l'appli, Sensibo ou HA)."""
+    for n in range(2, CLIM_OFF_SENDS + 1):
+        if cancel.wait(CLIM_OFF_REPEAT_SECONDS):
+            return
+        try:
+            with _clim_off_lock:
+                if cancel.is_set():
+                    return
+                invalidate_states()
+                state = _get_entity(cfg, cfg["clim_entity_id"]).get("state")
+                if state not in ("off", "unavailable", "unknown"):
+                    logger.info("HA : clim rallumée (%s), extinction non répétée", state)
+                    return
+                _send_clim_off(cfg)
+            logger.info("HA : extinction clim renvoyée (%d/%d)", n, CLIM_OFF_SENDS)
+        except Exception as e:
+            logger.warning("HA : répétition %d/%d de l'extinction clim échouée : %s", n, CLIM_OFF_SENDS, e)
+
+
 def turn_off_clim(cfg: dict) -> bool:
-    """Éteint la clim via HA."""
+    """Éteint la clim via HA. Le résultat est celui du premier envoi ; l'ordre est ensuite répété
+    en arrière-plan (CLIM_OFF_SENDS envois au total)."""
     if not is_clim_configured(cfg):
         return False
     try:
-        entity_id = cfg["clim_entity_id"]
-        _request(
-            f"{cfg['url'].rstrip('/')}/api/services/climate/turn_off",
-            cfg["token"],
-            method="POST",
-            body={"entity_id": entity_id},
-        )
-        logger.info("HA : clim éteinte (%s)", entity_id)
+        cancel = _cancel_clim_off_repeats()
+        _send_clim_off(cfg)
+        logger.info("HA : clim éteinte (%s)", cfg["clim_entity_id"])
+        threading.Thread(target=_repeat_clim_off, args=(dict(cfg), cancel),
+                         name="clim-off-repeat", daemon=True).start()
         return True
     except Exception as e:
         logger.error("HA turn_off_clim échoué : %s", e)

@@ -1,5 +1,6 @@
 """Tests unitaires pour modules/homeassistant.py — client REST Home Assistant."""
 
+import threading
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -68,6 +69,75 @@ def test_command_invalidates_snapshot(session):
     assert post.args[1] == "http://ha.local:8123/api/services/climate/turn_off"
     assert post.kwargs["json"] == {"entity_id": "climate.poele"}
     assert post.kwargs["timeout"] == ha.SERVICE_TIMEOUT
+
+
+class TestTurnOffClimRepeats:
+    """Extinction de la clim envoyée 3 fois (ordre infrarouge non confirmé)."""
+
+    @pytest.fixture(autouse=True)
+    def _fast(self, monkeypatch):
+        monkeypatch.setattr(ha, "CLIM_OFF_REPEAT_SECONDS", 0.01)
+        yield
+        self._join()
+
+    @staticmethod
+    def _join():
+        for t in threading.enumerate():
+            if t.name == "clim-off-repeat":
+                t.join(5)
+                assert not t.is_alive()
+
+    @staticmethod
+    def _services(session):
+        return [c.args[1].rsplit("/", 1)[1] for c in session.request.call_args_list if c.args[0] == "POST"]
+
+    def test_sent_three_times(self, session):
+        assert ha.turn_off_clim(CFG) is True
+        self._join()
+        posts = [c for c in session.request.call_args_list if c.args[0] == "POST"]
+        assert self._services(session) == ["turn_off"] * 3
+        assert all(c.kwargs["json"] == {"entity_id": "climate.clim"} for c in posts)
+
+    def test_first_send_does_not_wait_for_repeats(self, session, monkeypatch):
+        monkeypatch.setattr(ha, "CLIM_OFF_REPEAT_SECONDS", 60)
+        assert ha.turn_off_clim(CFG) is True
+        assert self._services(session) == ["turn_off"]
+        ha._cancel_clim_off_repeats()
+
+    def test_turn_on_cancels_repeats(self, session, monkeypatch):
+        monkeypatch.setattr(ha, "CLIM_OFF_REPEAT_SECONDS", 0.3)
+        ha.turn_off_clim(CFG)
+        assert ha.turn_on_clim(CFG, 22.0) is True
+        self._join()
+        assert self._services(session) == ["turn_off", "set_hvac_mode", "set_temperature"]
+
+    def test_stops_when_clim_turned_back_on_elsewhere(self, session):
+        states = [{"entity_id": "climate.clim", "state": "heat"}]
+        session.request.side_effect = lambda method, url, **kw: _resp(states if method == "GET" else [])
+        ha.turn_off_clim(CFG)
+        self._join()
+        assert self._services(session) == ["turn_off"]
+
+    def test_failed_repeat_keeps_success_and_next_send(self, session):
+        sent = []
+
+        def request(method, url, **kw):
+            if method == "GET":
+                return _resp(STATES)
+            sent.append(url)
+            if len(sent) == 2:
+                raise OSError("coupure")
+            return _resp([])
+        session.request.side_effect = request
+        assert ha.turn_off_clim(CFG) is True
+        self._join()
+        assert len(sent) == 3
+
+    def test_first_failure_returns_false_without_repeat(self, session):
+        session.request.side_effect = OSError("HA injoignable")
+        assert ha.turn_off_clim(CFG) is False
+        self._join()
+        assert session.request.call_count == 1
 
 
 class TestTurnOnEntity:

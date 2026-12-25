@@ -249,6 +249,7 @@ Le système le moins cher est recommandé.
 |---|---|
 | `turn_on(cfg)` | Allume le poêle via l'API HA (`climate/turn_on`). |
 | `turn_off(cfg)` | Éteint le poêle via l'API HA (`climate/turn_off`). |
+| `turn_off_clim(cfg)` | Éteint la clim (`climate/turn_off`), ordre envoyé 3 fois à 5 s d'écart : le Sensibo émet en infrarouge, sans confirmation de la clim. Le résultat est celui du premier envoi, les deux autres partent en arrière-plan et s'arrêtent si la clim est rallumée entre-temps (appli, Sensibo ou HA). |
 | `get_state(cfg)` | Retourne l'état brut de l'entité poêle dans HA. |
 | `get_indoor_climate(cfg)` | Récupère la température et l'humidité intérieure depuis le Shelly via HA. |
 | `get_presence(cfg, person_entities)` | Retourne `True` si au moins une personne est `"home"`, `False` si tout le monde est absent, `None` en cas d'erreur ou si personne n'est `"home"` mais qu'un état est `unknown`/`unavailable`. |
