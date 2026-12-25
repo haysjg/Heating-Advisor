@@ -672,8 +672,8 @@
       <h3>{{ icon('plug') }}Compteur Linky <small style="font-weight:400;font-size:0.8em">(MyElectricalData — optionnel)</small></h3>
       <p class="hint cfg-intro">
         Consommation réelle toutes les 30 min, récupérée chaque matin : sert au comparatif Tempo / Base / Heures Creuses
-        de la page Électricité. Clé obtenue sur myelectricaldata.fr après le consentement Enedis ; le cache de la passerelle
-        n'est pas utilisé.
+        de la page Électricité. Secret d'API (client_secret) du compte myelectricaldata.fr v2, après le consentement Enedis ;
+        les clés de l'ancienne version ne fonctionnent plus. Le cache de la passerelle n'est pas utilisé.
       </p>
       <div class="cfg-check">
         <input type="checkbox" id="linky_enabled"
@@ -686,14 +686,14 @@
           <input type="text" id="linky_pdl" value="{{ config.LINKY.usage_point_id }}" inputmode="numeric" maxlength="20" autocomplete="off">
         </div>
         <div class="form-group">
-          <label>Clé d'accès MyElectricalData</label>
+          <label>Secret d'API MyElectricalData (v2)</label>
           <input type="password" id="linky_token" autocomplete="new-password"
-                 placeholder="{{ 'Déjà configurée — laisser vide pour conserver' if config.LINKY.token else 'Clé fournie par myelectricaldata.fr' }}">
+                 placeholder="{{ 'Déjà configuré — laisser vide pour conserver' if config.LINKY.token else 'client_secret du compte v2' }}">
         </div>
       </div>
       <div class="cfg-actions">
         <button type="button" class="btn-back" onclick="testLinkyAccess()" id="btn-linky-test">{{ icon('plug') }}Tester l'accès</button>
-        <span class="hint" style="margin:0">Teste le PDL et la clé saisis ; penser ensuite à enregistrer.</span>
+        <span class="hint" style="margin:0">Teste le PDL et le secret saisis ; penser ensuite à enregistrer.</span>
       </div>
     </div>
 

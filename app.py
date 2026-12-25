@@ -2231,9 +2231,9 @@ def api_electricity_tariff_comparison():
 
 @app.route("/api/linky/test", methods=["POST"])
 def api_linky_test():
-    """Vérifie la clé MyElectricalData et le consentement Enedis.
+    """Vérifie le secret d'API MyElectricalData et la présence du PDL sur le compte.
 
-    PDL et clé saisis dans le formulaire (pas encore enregistrés) priment sur ceux de la configuration.
+    PDL et secret saisis dans le formulaire (pas encore enregistrés) priment sur ceux de la configuration.
     """
     try:
         data = request.get_json(silent=True) or {}

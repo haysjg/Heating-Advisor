@@ -25,43 +25,94 @@ def state_file(tmp_path, monkeypatch):
     monkeypatch.setattr(linky, "STATE_FILE", str(tmp_path / "linky_state.json"))
 
 
-def _payload(start: date, end: date, watts: float = 1000, marks_end: bool = True, minutes: int = 30) -> dict:
-    """Réponse MyElectricalData : une valeur par intervalle sur [start, end[."""
-    readings = []
+def _payload(start: date, end: date, watts: float = 1000, minutes: int = 30) -> dict:
+    """Champ data d'une courbe v2 : un point par intervalle sur [start, end[, daté du début."""
+    points = []
     t = datetime.combine(start, datetime.min.time())
     stop = datetime.combine(end, datetime.min.time())
     while t < stop:
-        stamp = t + timedelta(minutes=minutes) if marks_end else t
-        readings.append({"value": str(watts), "date": stamp.strftime("%Y-%m-%d %H:%M:%S"),
-                         "interval_length": f"PT{minutes}M", "measure_type": "B"})
+        points.append({"v": str(watts), "d": t.strftime("%Y-%m-%d %H:%M:%S"), "p": f"PT{minutes}M", "n": "B"})
         t += timedelta(minutes=minutes)
-    return {"meter_reading": {"usage_point_id": CFG["usage_point_id"], "start": start.isoformat(),
-                              "end": end.isoformat(), "quality": "BRUT", "reading_type": {},
-                              "interval_reading": readings}}
+    return {"idPrm": CFG["usage_point_id"], "periode": {"dateDebut": start.isoformat(), "dateFin": end.isoformat()},
+            "grandeur": [{"grandeurMetier": "CONS", "grandeurPhysique": "PA", "unite": "W", "points": points}]}
 
 
 class TestParseLoadCurve:
-    def test_end_stamped_intervals_shifted_to_start(self):
-        rows = linky.parse_load_curve(_payload(date(2026, 11, 1), date(2026, 11, 2)), date(2026, 11, 1), date(2026, 11, 2))
+    def test_start_stamps_kept(self):
+        rows = linky.parse_load_curve(_payload(date(2026, 11, 1), date(2026, 11, 2)))
         assert len(rows) == 48
         assert rows[0] == ("2026-11-01T00:00:00", 0.5)   # 1000 W pendant 30 min
         assert rows[-1][0] == "2026-11-01T23:30:00"
 
-    def test_start_stamped_intervals_kept(self):
-        rows = linky.parse_load_curve(_payload(date(2026, 11, 1), date(2026, 11, 2), marks_end=False),
-                                      date(2026, 11, 1), date(2026, 11, 2))
-        assert rows[0][0] == "2026-11-01T00:00:00"
-        assert rows[-1][0] == "2026-11-01T23:30:00"
-
     def test_other_interval_length(self):
-        rows = linky.parse_load_curve(_payload(date(2026, 11, 1), date(2026, 11, 2), watts=600, minutes=10),
-                                      date(2026, 11, 1), date(2026, 11, 2))
+        rows = linky.parse_load_curve(_payload(date(2026, 11, 1), date(2026, 11, 2), watts=600, minutes=10))
         assert len(rows) == 144
         assert rows[0][1] == 0.1
 
-    def test_error_payload_raises(self):
-        with pytest.raises(linky.LinkyError, match="consent"):
-            linky.parse_load_curve({"detail": "consentement expiré"}, date(2026, 11, 1), date(2026, 11, 2))
+    def test_no_data(self):
+        assert linky.parse_load_curve(None) == []
+
+    def test_unknown_format_raises(self):
+        with pytest.raises(linky.LinkyError, match="illisible"):
+            linky.parse_load_curve({"meter_reading": {}})
+
+
+class TestV2Gateway:
+    START, END = date(2026, 12, 15), date(2026, 12, 22)
+
+    def _fetch(self, monkeypatch, body):
+        import io
+        import json
+        seen = []
+
+        def fake_urlopen(req, timeout):
+            seen.append(req)
+            return io.BytesIO(body if isinstance(body, bytes) else json.dumps(body).encode())
+
+        monkeypatch.setattr(linky, "decrypt_password", lambda v: v)
+        monkeypatch.setattr(linky.urllib.request, "urlopen", fake_urlopen)
+        return linky.fetch_load_curve(CFG, self.START, self.END), seen
+
+    def _error(self, monkeypatch, **error):
+        with pytest.raises(linky.LinkyError) as exc:
+            self._fetch(monkeypatch, {"success": False, "data": None, "error": error})
+        return exc.value
+
+    def test_request_and_data(self, monkeypatch):
+        rows, seen = self._fetch(monkeypatch, {"success": True, "data": _payload(self.START, self.END)})
+        assert len(rows) == 7 * 48
+        assert seen[0].full_url == ("https://www.myelectricaldata.fr/api/enedis/consumption/detail/01234567890123"
+                                    "?start=2026-12-15&end=2026-12-22&use_cache=false")
+        assert seen[0].get_header("Authorization") == "Bearer secret"
+
+    def test_no_data_is_empty(self, monkeypatch):
+        rows, _ = self._fetch(monkeypatch, {"success": False, "error": {"code": "NO_DATA", "message": "x"}})
+        assert rows == []
+
+    def test_html_page_explained(self, monkeypatch):
+        with pytest.raises(linky.LinkyError, match="page web") as exc:
+            self._fetch(monkeypatch, b"<!doctype html><html></html>")
+        assert exc.value.retryable
+
+    def test_enedis_quota_retry_time(self, monkeypatch):
+        e = self._error(monkeypatch, code="ENEDIS_RATE_LIMITED", message="x", retry_at="2026-12-23T12:00:00Z")
+        expected = datetime.fromisoformat("2026-12-23T12:00:00+00:00").astimezone().replace(tzinfo=None)
+        assert e.status == 429 and e.retry_at == expected
+
+    def test_daily_quota_waits_next_day(self, monkeypatch):
+        e = self._error(monkeypatch, code="RATE_LIMIT_EXCEEDED", message="x")
+        assert e.retryable and e.retry_at is None
+
+    @pytest.mark.parametrize("code, message, retryable", [
+        ("ACCESS_DENIED", "PDL introuvable", True),
+        ("ENEDIS_UNAVAILABLE", "indisponible", True),
+        ("ENEDIS_ERROR", "Failed to fetch: 503 Service Unavailable", True),
+        ("ENEDIS_ERROR", "Failed to fetch: ADAM-ERR0191", False),
+        ("ADAM-ERR0123", "anterior to activation", False),
+        ("DATE_TOO_OLD", "too old", False),
+    ])
+    def test_error_codes(self, monkeypatch, code, message, retryable):
+        assert self._error(monkeypatch, code=code, message=message).retryable is retryable
 
 
 class TestCompareOptions:
@@ -122,7 +173,7 @@ class TestSync:
 
         def fake(cfg, start, end):
             calls.append((start, end))
-            return linky.parse_load_curve(_payload(start, end), start, end)
+            return linky.parse_load_curve(_payload(start, end))
 
         r = self._run(monkeypatch, fake)
         # Récent : 7 derniers jours, puis historique jusqu'à 28 jours en tranches de 7
@@ -134,14 +185,14 @@ class TestSync:
 
     def test_next_run_only_fetches_missing_days(self, monkeypatch):
         def fake(cfg, start, end):
-            return linky.parse_load_curve(_payload(start, end), start, end)
+            return linky.parse_load_curve(_payload(start, end))
 
         self._run(monkeypatch, fake)
         calls = []
 
         def fake2(cfg, start, end):
             calls.append((start, end))
-            return linky.parse_load_curve(_payload(start, end), start, end)
+            return linky.parse_load_curve(_payload(start, end))
 
         monkeypatch.setattr(linky, "fetch_load_curve", fake2)
         linky.sync(CFG, today=date(2026, 11, 13), sleep=lambda s: None, now=datetime(2026, 11, 13, 10, 30))
@@ -151,7 +202,7 @@ class TestSync:
         def fake(cfg, start, end):
             if start < date(2026, 11, 4):
                 raise linky.LinkyError("HTTP 400 : aucune donnée", 400)
-            return linky.parse_load_curve(_payload(start, end), start, end)
+            return linky.parse_load_curve(_payload(start, end))
 
         r = self._run(monkeypatch, fake)
         assert r["status"] == "ok" and r["backfill_done"]
@@ -177,7 +228,7 @@ class TestSync:
         assert not r["backfill_done"]
 
         def ok(cfg, start, end):
-            return linky.parse_load_curve(_payload(start, end), start, end)
+            return linky.parse_load_curve(_payload(start, end))
 
         r = self._run(monkeypatch, ok)
         assert r["status"] == "ok" and "retry_at" not in r
@@ -204,7 +255,7 @@ class TestSync:
 
         def fake(cfg, start, end):
             calls.append(start)
-            return linky.parse_load_curve(_payload(start, end), start, end)
+            return linky.parse_load_curve(_payload(start, end))
 
         r = self._run(monkeypatch, fake)
         assert len(calls) == 2 and not r["backfill_done"]
@@ -238,11 +289,15 @@ class TestAccessCheck:
         ok, message = linky.test_access({**CFG, "usage_point_id": "1234"})
         assert not ok and "4 caractères" in message
 
-    def test_valid_access(self, monkeypatch):
-        monkeypatch.setattr(linky, "_get", lambda cfg, path: {
-            "valid": True, "consent_expiration_date": "2029-11-11T00:00:00", "call_number": 3, "quota_limit": 50})
+    @pytest.mark.parametrize("pdls, expected, text", [
+        ([{"usage_point_id": CFG["usage_point_id"], "is_active": True}], True, "valide"),
+        ([{"usage_point_id": CFG["usage_point_id"], "is_active": False}], False, "désactivé"),
+        ([], False, "absent"),
+    ])
+    def test_pdl_on_account(self, monkeypatch, pdls, expected, text):
+        monkeypatch.setattr(linky, "_get", lambda cfg, path: pdls)
         ok, message = linky.test_access(CFG)
-        assert ok and "11/11/2029" in message and "3/50" in message
+        assert ok is expected and text in message
 
 
 def _day_curve(day: date, kwh_hp: float, kwh_hc: float) -> list:
@@ -326,12 +381,12 @@ class TestRedDayVerdict:
 
 class TestDailyTotalsAndResume:
     def test_only_complete_days(self):
-        rows = linky.parse_load_curve(_payload(date(2026, 11, 1), date(2026, 11, 3)), date(2026, 11, 1), date(2026, 11, 3))
+        rows = linky.parse_load_curve(_payload(date(2026, 11, 1), date(2026, 11, 3)))
         linky.store(rows[:-10])   # 2 novembre incomplet
         assert linky.get_daily_totals() == {"2026-11-01": 24.0}
 
     def test_spring_dst_day_counts_as_complete(self):
-        rows = linky.parse_load_curve(_payload(date(2026, 3, 29), date(2026, 3, 30)), date(2026, 3, 29), date(2026, 3, 30))
+        rows = linky.parse_load_curve(_payload(date(2026, 3, 29), date(2026, 3, 30)))
         linky.store(rows[:46])    # 23 h de mesures
         assert "2026-03-29" in linky.get_daily_totals()
 
@@ -340,7 +395,7 @@ class TestDailyTotalsAndResume:
 
         def fake(cfg, start, end):
             calls.append(start)
-            return linky.parse_load_curve(_payload(start, end), start, end)
+            return linky.parse_load_curve(_payload(start, end))
 
         monkeypatch.setattr(linky, "fetch_load_curve", fake)
         now = datetime(2026, 11, 11)

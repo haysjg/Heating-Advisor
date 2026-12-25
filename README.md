@@ -385,7 +385,7 @@ Calcul pur de la page `/stock` (`compute_stock_stats`), à partir des livraisons
   l'historique Linky d'avant l'appli et les jours doux, où le talon de conso pèse plus que le chauffage, sont
   écartés. À partir de 3 jours de chaque : ≥ 90 % → « Relais insuffisant », sinon « Bon relais », avec la part des
   heures pleines rouges où tournaient poêle, clim et radiateurs. Avant : « verdict en attente » et les jours retenus. |
-| `test_access(linky_cfg)` | Vérifie la clé et le consentement (`/valid_access`) : date de fin du consentement, appels du jour. |
+| `test_access(linky_cfg)` | Vérifie le secret d'API et la présence du PDL sur le compte (`GET /api/pdl`), sans appeler Enedis. |
 
 ---
 
@@ -685,9 +685,13 @@ Les mails « flash élec » ne donnent qu'un total hebdomadaire. Pour savoir si 
 chère, l'appli récupère la **courbe de charge** du compteur Linky (consommation toutes les 30 min) via la passerelle
 [MyElectricalData](https://www.myelectricaldata.fr), puis facture chaque demi-heure selon les trois options du Tarif Bleu.
 
-**Mise en place (une fois)** : créer un compte MyElectricalData et donner le consentement Enedis, vérifier que la
+**Mise en place (une fois)** : créer un compte MyElectricalData **v2** et y donner le consentement Enedis, vérifier que la
 collecte de la courbe de charge est activée sur le compte Enedis, puis renseigner dans `/config` → **Compteur Linky**
-le numéro PDL (14 chiffres ; espaces, tirets et points tolérés) et la clé d'accès (chiffrée au repos). **Tester l'accès** vérifie les valeurs saisies, même pas encore enregistrées, et affiche la date de fin du consentement.
+le numéro PDL (14 chiffres ; espaces, tirets et points tolérés) et le secret d'API du compte (`client_secret`, affiché une seule fois, chiffré au repos). **Tester l'accès** vérifie les valeurs saisies, même pas encore enregistrées.
+
+L'API v1 (clé d'accès, `/consumption_load_curve`) a fermé : 404 d'Enedis depuis le 25/11/2026, puis page web à la place
+des données depuis le 22/12/2026. L'appli utilise l'API v2 (`/api/enedis/consumption/detail`, `Authorization: Bearer
+<secret>`, réponse `{success, data, error}`, points déjà datés du début de l'intervalle). Les anciennes clés sont refusées.
 
 **Récupération** (`linky_job`, chaque jour à 10h30, et dans la minute qui suit un enregistrement de `/config`) :
 - Enedis limite la courbe de charge à 7 jours par appel et 24 mois d'historique ; MyElectricalData à 50 appels/jour
@@ -696,7 +700,7 @@ le numéro PDL (14 chiffres ; espaces, tirets et points tolérés) et la clé d'
 - Premier lancement : les 7 derniers jours, puis l'historique en remontant jusqu'à `LINKY.backfill_days` (730 j,
   maximum Enedis), soit 3 à 4 jours de récupération. Si la profondeur augmente (passage de 12 à 24 mois),
   la remontée reprend là où elle s'était arrêtée (`backfill_done_for` dans l'état). Une réponse vide ou une erreur définitive marque la fin de l'historique
-  disponible (collecte activée récemment) ; une panne passagère (réseau, clé) est retentée le lendemain.
+  disponible (collecte activée récemment) ; une panne passagère (réseau, secret refusé) est retentée le lendemain.
 - Quota dépassé (HTTP 429, code `900804` « Message throttled out » de la passerelle Enedis, indépendant des
   40 appels de l'appli) : l'heure de reprise annoncée (`nextAccessTime`, UTC) est gardée dans `retry_at` et un
   passage unique (`linky_retry_job`) est planifié 5 min après, s'il tombe dans les 12 h ; sinon, 1 h après le

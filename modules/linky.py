@@ -2,7 +2,7 @@
 Compteur Linky : courbe de charge (consommation toutes les 30 min) via la passerelle MyElectricalData,
 et comparatif du coût réel en Tempo avec les options Base et Heures Creuses du Tarif Bleu.
 
-- Récupération : API MyElectricalData sans le cache de la passerelle (les données ne font que transiter).
+- Récupération : API v2 de MyElectricalData (secret d'API en Bearer ; la v1 a fermé fin 2026) sans le cache de la passerelle (les données ne font que transiter).
   Enedis limite la courbe de charge à 7 jours par appel ; MyElectricalData à 50 appels par jour sans cache.
   Chaque passage rattrape d'abord les jours récents, puis remonte l'historique (LINKY.backfill_days, 24 mois)
   par tranches de 7 jours, dans la limite de DAILY_CALL_BUDGET appels par jour.
@@ -26,8 +26,8 @@ from modules.history import _connect
 
 logger = logging.getLogger(__name__)
 
-API_BASE = "https://www.myelectricaldata.fr"
-HEADERS = {"User-Agent": "heating-advisor/1.0", "Accept": "application/json"}
+API_BASE = "https://www.myelectricaldata.fr/api"
+HEADERS = {"User-Agent": "heating-advisor/1.0", "Accept": "application/json", "X-MED-Format": "2026"}
 STATE_FILE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "linky_state.json")
 
 CHUNK_DAYS = 7              # limite Enedis par appel
@@ -45,7 +45,7 @@ VERDICT_MAX_OUTDOOR = 12.0  # jours plus doux écartés : le talon de conso y p�
 MIN_COVERAGE = 0.8          # part minimale des heures pleines couvertes par la courbe Linky et par les lectures
 
 _PDL_RE = re.compile(r"\d{14}")
-_INTERVAL_RE = re.compile(r"PT(\d+)M")
+_INTERVAL_RE = re.compile(r"PT(\d+)([HM])")
 # Quota de la passerelle Enedis : "nextAccessTime":"2026-Nov-14 10:00:00+0000 UTC"
 _NEXT_ACCESS_RE = re.compile(r"nextAccessTime\W+(\d{4})-([A-Za-z]{3})-(\d{1,2}) (\d{1,2}):(\d{2}):(\d{2})")
 _HTML_RE = re.compile(r"\s*<(!doctype|html)", re.IGNORECASE)
@@ -105,12 +105,43 @@ def next_access_time(text: str) -> datetime | None:
     return utc.astimezone().replace(tzinfo=None)
 
 
-def _get(linky_cfg: dict, path: str) -> dict:
+def _parse_retry_at(value) -> datetime | None:
+    """Heure de reprise ISO de la passerelle → heure locale naïve (UTC si le fuseau manque)."""
+    try:
+        stamp = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=timezone.utc)
+    return stamp.astimezone().replace(tzinfo=None)
+
+
+def _envelope_error(error) -> LinkyError:
+    """Erreur de l'enveloppe v2 (HTTP 200, success=false) → LinkyError avec le statut HTTP équivalent."""
+    error = error if isinstance(error, dict) else {}
+    code = str(error.get("code") or "")
+    message = _error_message(error)
+    label = f"{code} : {message}" if code else message
+    if code == "RATE_LIMIT_EXCEEDED":
+        # Quota journalier de la passerelle : inutile d'insister avant le lendemain
+        return LinkyError("quota journalier MyElectricalData dépassé", 429)
+    if code == "ENEDIS_RATE_LIMITED":
+        retry_at = _parse_retry_at(error.get("retry_at")) or datetime.now() + THROTTLE_PAUSE
+        return LinkyError("quota de la passerelle Enedis dépassé", 429, retry_at)
+    if code in ("ACCESS_DENIED", "ENEDIS_ACCESS_DENIED"):
+        return LinkyError(label, 403)
+    if code in ("DATE_TOO_OLD", "INVALID_DATE_RANGE") or "ADAM-ERR" in label or "400 Bad Request" in label:
+        return LinkyError(label, 400)   # refus définitif de cette période
+    return LinkyError(label, 502, datetime.now() + SERVER_ERROR_PAUSE)
+
+
+def _get(linky_cfg: dict, path: str):
+    """Contenu `data` d'une réponse de l'API v2 (None si la période n'a aucune donnée)."""
     token = decrypt_password(linky_cfg.get("token", ""))
-    req = urllib.request.Request(API_BASE + path, headers={**HEADERS, "Authorization": token})
+    req = urllib.request.Request(API_BASE + path, headers={**HEADERS, "Authorization": f"Bearer {token}"})
     try:
         with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as resp:
-            return json.loads(resp.read())
+            body = resp.read()
     except urllib.error.HTTPError as e:
         try:
             body = e.read().decode("utf-8", "replace")
@@ -123,67 +154,78 @@ def _get(linky_cfg: dict, path: str) -> dict:
         if e.code == 429:
             retry_at = next_access_time(body) or datetime.now() + THROTTLE_PAUSE
             raise LinkyError("HTTP 429 : quota de la passerelle Enedis dépassé", 429, retry_at) from e
+        if e.code == 401:
+            raise LinkyError("HTTP 401 : secret d'API refusé, coller celui du compte MyElectricalData v2 dans /config",
+                             401) from e
         retry_at = datetime.now() + SERVER_ERROR_PAUSE if e.code >= 500 else None
         raise LinkyError(f"HTTP {e.code} : {_error_message(payload)}", e.code, retry_at) from e
-    except (urllib.error.URLError, OSError, ValueError) as e:
+    except (urllib.error.URLError, OSError) as e:
         raise LinkyError(f"MyElectricalData injoignable : {e}") from e
+    try:
+        payload = json.loads(body)
+    except ValueError as e:
+        raise LinkyError("MyElectricalData a renvoyé une page web au lieu de données (API déplacée ou en maintenance)") from e
+    if not isinstance(payload, dict):
+        raise LinkyError("réponse inattendue de MyElectricalData")
+    if not payload.get("success"):
+        error = payload.get("error")
+        if isinstance(error, dict) and error.get("code") == "NO_DATA":
+            return None
+        raise _envelope_error(error)
+    return payload.get("data")
 
 
-def parse_load_curve(payload: dict, start: date, end: date) -> list:
-    """Lignes (début de l'intervalle « AAAA-MM-JJTHH:MM:SS », kWh) d'une réponse courbe de charge.
+def parse_load_curve(data) -> list:
+    """Lignes (début de l'intervalle « AAAA-MM-JJTHH:MM:SS », kWh) d'une courbe de charge v2.
 
-    Les valeurs sont des puissances moyennes (W) sur l'intervalle. Enedis horodate la fin de
-    l'intervalle ; si la réponse commence pile à minuit du premier jour, c'est le début qui est daté.
+    Format Enedis 2026 : grandeur[].points[] = {v: puissance moyenne (W), d: horodatage, p: pas}. La
+    passerelle a déjà ramené l'horodatage Enedis (fin d'intervalle) au début. None = aucune donnée.
     """
-    meter = payload.get("meter_reading") if isinstance(payload, dict) else None
-    if not isinstance(meter, dict):
-        raise LinkyError(_error_message(payload))
-    points = []
-    for r in meter.get("interval_reading") or []:
+    if data is None:
+        return []
+    series = data.get("grandeur") if isinstance(data, dict) else None
+    if not isinstance(series, list):
+        raise LinkyError("courbe de charge illisible (format MyElectricalData inattendu)")
+    rows = []
+    for r in (series[0].get("points") or []) if series else []:
         try:
-            stamp = datetime.fromisoformat(str(r["date"]))
-            watts = float(r["value"])
+            stamp = datetime.fromisoformat(str(r["d"])).replace(tzinfo=None)
+            watts = float(r["v"])
         except (KeyError, TypeError, ValueError):
             continue
-        m = _INTERVAL_RE.fullmatch(str(r.get("interval_length", "PT30M")))
-        points.append((stamp, int(m.group(1)) if m else 30, watts))
-    marks_start = any(stamp == datetime.combine(start, time()) for stamp, _, _ in points)
-    rows = []
-    for stamp, minutes, watts in points:
-        begin = stamp if marks_start else stamp - timedelta(minutes=minutes)
-        rows.append((begin.isoformat(timespec="seconds"), round(watts * minutes / 60000, 4)))
+        m = _INTERVAL_RE.fullmatch(str(r.get("p") or "PT30M"))
+        minutes = int(m.group(1)) * (60 if m.group(2) == "H" else 1) if m else 30
+        rows.append((stamp.isoformat(timespec="seconds"), round(watts * minutes / 60000, 4)))
     return rows
 
 
 def fetch_load_curve(linky_cfg: dict, start: date, end: date) -> list:
     """Courbe de charge de [start, end[ (au plus 7 jours)."""
     pdl = linky_cfg.get("usage_point_id", "")
-    payload = _get(linky_cfg, f"/consumption_load_curve/{pdl}/start/{start.isoformat()}/end/{end.isoformat()}")
-    return parse_load_curve(payload, start, end)
+    return parse_load_curve(_get(
+        linky_cfg,
+        f"/enedis/consumption/detail/{pdl}?start={start.isoformat()}&end={end.isoformat()}&use_cache=false"))
 
 
 def test_access(linky_cfg: dict) -> tuple[bool, str]:
-    """Vérifie la clé et le consentement auprès de MyElectricalData (1 appel)."""
+    """Vérifie le secret d'API et la présence du PDL sur le compte MyElectricalData (1 appel, sans Enedis)."""
     if not linky_cfg.get("usage_point_id"):
         return False, "Numéro PDL non renseigné"
     if not valid_pdl(linky_cfg.get("usage_point_id")):
         return False, f"Numéro PDL invalide : {len(str(linky_cfg['usage_point_id']))} caractères, 14 chiffres attendus"
     if not linky_cfg.get("token"):
-        return False, "Clé d'accès MyElectricalData non renseignée"
+        return False, "Secret d'API MyElectricalData non renseigné"
     try:
-        payload = _get(linky_cfg, f"/valid_access/{linky_cfg['usage_point_id']}")
+        pdls = _get(linky_cfg, "/pdl")
     except LinkyError as e:
         return False, str(e)
-    if not isinstance(payload, dict) or not payload.get("valid", False):
-        info = payload.get("information") if isinstance(payload, dict) else None
-        return False, f"Accès refusé : {info or 'consentement Enedis à renouveler ?'}"
-    details = []
-    expiry = str(payload.get("consent_expiration_date") or "")[:10]
-    if expiry:
-        details.append(f"consentement jusqu'au {date.fromisoformat(expiry).strftime('%d/%m/%Y')}")
-    if payload.get("call_number") is not None and payload.get("quota_limit"):
-        details.append(f"{payload['call_number']}/{payload['quota_limit']} appels aujourd'hui")
-    return True, "Accès MyElectricalData valide" + (f" ({', '.join(details)})" if details else "")
+    pdl = next((p for p in pdls or [] if isinstance(p, dict)
+                and str(p.get("usage_point_id")) == linky_cfg["usage_point_id"]), None)
+    if pdl is None:
+        return False, "Secret d'API valide, mais PDL absent du compte MyElectricalData : refaire le consentement Enedis"
+    if pdl.get("is_active") is False:
+        return False, "Secret d'API valide, mais PDL désactivé sur le compte MyElectricalData"
+    return True, "Secret d'API valide, PDL présent sur le compte MyElectricalData"
 
 
 # ── Stockage ──────────────────────────────────────────────────

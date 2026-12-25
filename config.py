@@ -177,7 +177,7 @@ ELECTRICITY = {
 LINKY = {
     "enabled": False,
     "usage_point_id": "",   # PDL, 14 chiffres (zéros de tête compris)
-    "token": "",            # clé d'accès MyElectricalData (chiffrée au repos)
+    "token": "",            # secret d'API (client_secret) MyElectricalData v2, chiffré au repos
     "backfill_days": 730,   # historique récupéré au premier lancement (Enedis : 24 mois au plus)
 }
 
