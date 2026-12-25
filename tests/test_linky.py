@@ -198,6 +198,60 @@ class TestSync:
         linky.sync(CFG, today=date(2026, 11, 13), sleep=lambda s: None, now=datetime(2026, 11, 13, 10, 30))
         assert calls == [(date(2026, 11, 11), date(2026, 11, 13))]
 
+    def _sync_on(self, monkeypatch, today, fake):
+        monkeypatch.setattr(linky, "fetch_load_curve", fake)
+        return linky.sync(CFG, today=today, sleep=lambda s: None, now=datetime.combine(today, datetime.min.time()))
+
+    def test_long_gap_fetched_newest_first_despite_history_quota(self, monkeypatch):
+        """Trou d'un mois : la semaine récente passe même si la passerelle refuse les jours anciens."""
+        def ok(cfg, start, end):
+            return linky.parse_load_curve(_payload(start, end))
+
+        self._run(monkeypatch, ok)   # stocké jusqu'au 10/11
+        today = date(2026, 12, 9)
+        calls = []
+
+        def history_refused(cfg, start, end):
+            calls.append((start, end))
+            if end <= today - timedelta(days=3):
+                raise linky.LinkyError("quota", 429, datetime(2026, 12, 9, 13, 0))
+            return ok(cfg, start, end)
+
+        r = self._sync_on(monkeypatch, today, history_refused)
+        assert calls == [(date(2026, 12, 2), today), (date(2026, 11, 25), date(2026, 12, 2))]
+        assert r["added"] == 7 * 48 and r["last_day"] == "2026-12-08"
+        assert r["retry_at"] == "2026-12-09T13:00:00"
+
+        # Relance : seul le trou restant est demandé, rien n'est perdu
+        calls.clear()
+
+        def record(cfg, start, end):
+            calls.append((start, end))
+            return ok(cfg, start, end)
+
+        assert self._sync_on(monkeypatch, today, record)["status"] == "ok"
+        assert calls == [(date(2026, 11, 25), date(2026, 12, 2)), (date(2026, 11, 18), date(2026, 11, 25)),
+                         (date(2026, 11, 11), date(2026, 11, 18))]
+        assert linky.missing_ranges(today) == []
+
+    def test_day_without_data_given_up_after_three_tries(self, monkeypatch):
+        hole = date(2026, 11, 1)
+
+        def fake(cfg, start, end):
+            calls.append((start, end))
+            rows = linky.parse_load_curve(_payload(start, end))
+            return [r for r in rows if r[0][:10] != hole.isoformat()]
+
+        calls = []
+        self._run(monkeypatch, fake)
+        for _ in range(linky.GAP_TRIES):
+            calls.clear()
+            self._sync_on(monkeypatch, self.TODAY, fake)
+            assert calls == [(hole, hole + timedelta(days=1))]
+        calls.clear()
+        self._sync_on(monkeypatch, self.TODAY, fake)
+        assert calls == []
+
     def test_history_ends_when_enedis_has_no_more_data(self, monkeypatch):
         def fake(cfg, start, end):
             if start < date(2026, 11, 4):

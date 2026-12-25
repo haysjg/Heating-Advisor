@@ -4,7 +4,7 @@ et comparatif du coût réel en Tempo avec les options Base et Heures Creuses du
 
 - Récupération : API v2 de MyElectricalData (secret d'API en Bearer ; la v1 a fermé fin 2026) sans le cache de la passerelle (les données ne font que transiter).
   Enedis limite la courbe de charge à 7 jours par appel ; MyElectricalData à 50 appels par jour sans cache.
-  Chaque passage rattrape d'abord les jours récents, puis remonte l'historique (LINKY.backfill_days, 24 mois)
+  Chaque passage rattrape d'abord les jours manquants, du plus récent au plus ancien, puis remonte l'historique (LINKY.backfill_days, 24 mois)
   par tranches de 7 jours, dans la limite de DAILY_CALL_BUDGET appels par jour.
 - Stockage : table linky_load_curve de data/history.db (début de l'intervalle en heure locale, kWh).
 - Comparatif (compare_options, pur) : chaque demi-heure est facturée selon les trois options ; la
@@ -37,6 +37,7 @@ REQUEST_TIMEOUT = 30
 THROTTLE_PAUSE = timedelta(hours=1)   # relance après un HTTP 429 sans heure de reprise
 SERVER_ERROR_PAUSE = timedelta(hours=1)   # relance après une erreur serveur (HTTP 5xx)
 SERVER_RETRIES_PER_DAY = 3
+GAP_TRIES = 3               # passages sans donnée avant de renoncer à un jour manquant
 OPTIONS = ("TEMPO", "BASE", "HPHC")
 VERDICT_MIN_DAYS = 3        # jours rouges et blancs nécessaires pour juger le relais du poêle
 RED_VS_WHITE_WARN = 0.9     # kWh HP par degré-jour d'un jour rouge ≥ 90 % de ceux d'un jour blanc → relais insuffisant
@@ -127,6 +128,9 @@ def _envelope_error(error) -> LinkyError:
         return LinkyError("quota journalier MyElectricalData dépassé", 429)
     if code == "ENEDIS_RATE_LIMITED":
         retry_at = _parse_retry_at(error.get("retry_at")) or datetime.now() + THROTTLE_PAUSE
+        if error.get("reason") in ("load_curve_budget", "history_budget"):
+            # Part horaire des données anciennes, commune à tous les utilisateurs de la passerelle
+            return LinkyError("quota horaire commun de MyElectricalData atteint pour les jours anciens", 429, retry_at)
         return LinkyError("quota de la passerelle Enedis dépassé", 429, retry_at)
     if code in ("ACCESS_DENIED", "ENEDIS_ACCESS_DENIED"):
         return LinkyError(label, 403)
@@ -247,6 +251,29 @@ def stored_range() -> tuple[date | None, date | None]:
     return date.fromisoformat(first[:10]), date.fromisoformat(last[:10])
 
 
+def missing_ranges(today: date, ignored=()) -> list:
+    """Jours sans aucune mesure entre le premier jour stocké et hier, en plages [début, fin[ d'au plus
+    CHUNK_DAYS jours, de la plus récente à la plus ancienne. Base vide : les CHUNK_DAYS derniers jours.
+
+    L'ordre compte : la passerelle réserve une part de son quota horaire aux demandes qui touchent les
+    3 derniers jours ; une vieille plage demandée d'abord serait refusée et bloquerait la veille.
+    """
+    with _connect() as conn:
+        stored = {d for (d,) in conn.execute("SELECT DISTINCT substr(ts, 1, 10) FROM linky_load_curve")}
+    first = date.fromisoformat(min(stored)) if stored else today - timedelta(days=CHUNK_DAYS)
+    ranges = []
+    day = today - timedelta(days=1)
+    while day >= first:
+        if day.isoformat() not in stored and day.isoformat() not in ignored:
+            start, end = ranges[-1] if ranges else (None, None)
+            if start == day + timedelta(days=1) and (end - day).days <= CHUNK_DAYS:
+                ranges[-1] = (day, end)
+            else:
+                ranges.append((day, day + timedelta(days=1)))
+        day -= timedelta(days=1)
+    return ranges
+
+
 def get_curve(since: date, until: date) -> list:
     """Intervalles (ts, kWh) dont le début tombe entre since et until inclus, par ordre chronologique."""
     with _connect() as conn:
@@ -278,7 +305,9 @@ def get_state() -> dict:
 # ── Synchronisation ───────────────────────────────────────────
 
 def sync(linky_cfg: dict, today: date | None = None, sleep=time_module.sleep, now: datetime | None = None) -> dict:
-    """Récupère les jours manquants : d'abord les plus récents, puis l'historique en remontant.
+    """Récupère les jours manquants, du plus récent au plus ancien, puis l'historique en remontant.
+
+    Un jour resté vide après GAP_TRIES passages (compteur empty_days de l'état) n'est plus demandé.
 
     Respecte DAILY_CALL_BUDGET (compteur du jour dans data/linky_state.json). La fin de l'historique
     disponible (collecte de la courbe de charge activée récemment) est détectée par une réponse vide
@@ -307,13 +336,28 @@ def sync(linky_cfg: dict, today: date | None = None, sleep=time_module.sleep, no
         return fetch_load_curve(linky_cfg, start, end)
 
     try:
-        first, last = stored_range()
-        # 1. Jours récents (jusqu'à hier : Enedis publie la veille dans la matinée)
-        start = max(last + timedelta(days=1) if last else today - timedelta(days=CHUNK_DAYS), target)
-        while start < today and state["calls"] < DAILY_CALL_BUDGET:
-            end = min(start + timedelta(days=CHUNK_DAYS), today)
-            added += store(_call(start, end))
-            start = end
+        # 1. Jours manquants jusqu'à hier (Enedis publie la veille dans la matinée)
+        empty_days = state.setdefault("empty_days", {})
+        given_up = {d for d, tries in empty_days.items() if tries >= GAP_TRIES}
+        for start, end in missing_ranges(today, given_up):
+            if state["calls"] >= DAILY_CALL_BUDGET:
+                break
+            try:
+                rows = _call(start, end)
+            except LinkyError as e:
+                if e.retryable or end == today:
+                    raise
+                logger.info("Linky : pas de courbe du %s au %s (%s)", start, end, e)
+                rows = []
+            added += store(rows)
+            received = {ts[:10] for ts, _ in rows}
+            for n in range((end - start).days):
+                day = start + timedelta(days=n)
+                key = day.isoformat()
+                if key in received:
+                    empty_days.pop(key, None)
+                elif (today - day).days > CHUNK_DAYS:   # plus récent : encore publiable par Enedis
+                    empty_days[key] = empty_days.get(key, 0) + 1
 
         # 2. Historique, en remontant depuis le jour le plus ancien
         first, _ = stored_range()
