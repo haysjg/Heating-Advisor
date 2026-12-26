@@ -51,6 +51,7 @@ data/
   config_override.json   # Surcharges persistées via l'interface /config
   history.db             # Historique SQLite des températures et état poêle
   thermostat_state.json  # État persisté du thermostat automatique
+  relax_state.json       # Cycle en cours du mode Relax du poêle
   tempo_cache.json       # Couleurs Tempo publiées, par date (30 jours)
   *.bak                  # Version précédente de chaque fichier JSON (restaurée si le fichier est illisible)
   backups/AAAA-MM-JJ/    # Sauvegarde nocturne locale de data/ (7 jours)
@@ -59,6 +60,7 @@ modules/
   weather.py             # Récupération météo (stations Infoclimat / Météo-France + Open-Meteo)
   tempo.py               # Couleur EDF Tempo (api-couleur-tempo.fr)
   thermostat.py          # Pilotage automatique du poêle
+  relax.py               # Mode Relax du poêle (ventilateur coupé) à l'approche de la consigne
   homeassistant.py       # Client API REST Home Assistant
   history.py             # Historisation SQLite
   overrides.py           # Chargement/application de config_override.json
@@ -422,10 +424,13 @@ Un poêle ou une clim allumé hors de l'appli (ou pendant que le thermostat est 
 | `clim_comfort_hysteresis` | Marge (°C) au-dessus du seuil de confort clim avant de repasser du poêle à la clim |
 | `poele_no_start_before_end_minutes` | Pas d'allumage du poêle dans les N dernières minutes de la plage (clim à la place si possible), sauf sous le seuil de confort clim si rien ne chauffe |
 | `cold_evening_keep_poele_from` / `cold_evening_max_outdoor` | Grand froid (temp. extérieure actuelle ≤ 5 °C) à partir de 19h : le poêle n'est plus éteint sur consigne atteinte, il tourne jusqu'à la fin de plage (surchauffe, absence, proximité, extinction manuelle et fin de plage restent actives ; clim non concernée ; notification push explicative une fois par soir) |
+| `relax_enabled` / `relax_margin` | Mode Relax automatique du poêle (désactivé par défaut) et écart sous `temp_off` (°C) |
 | `manual_off_suspend_hours` | Suspension du thermostat après extinction manuelle |
 | `use_felt_temperature` | Utilise la température ressentie (corrigée par l'humidité) |
 
 **Bascule manuelle clim → poêle** : le panneau Contrôles propose 2, 4, 6, 8 h ou la fin de plage. Le forçage (`forced_poele_until` dans `thermostat_state.json`) ne remplace que la recommandation « clim » par « poêle » ; la transition est celle du thermostat (chevauchement compris) et toutes les autres règles s'appliquent : le poêle s'éteint à `temp_off` et se rallume sous `temp_on` pendant la fenêtre. Dans la dernière heure de plage, un poêle éteint n'est pas rallumé, la clim prend le relais. La bascule est refusée, avec sa raison, si le poêle est déjà allumé, la clim éteinte ou allumée depuis moins de `min_on_minutes_clim`, la cible atteinte, hors plage ou à moins de `poele_no_start_before_end_minutes` de sa fin, en cas d'absence ou de vacances, si aucun chauffage n'est recommandé, ou si le thermostat, la sonde ou un appareil est indisponible. Annulation, extinction manuelle du poêle ou allumage manuel de la clim mettent fin au forçage.
+
+**Mode Relax du poêle** (`modules/relax.py`, job toutes les 5 min, option de `/config`) : après 30 min de chauffe, l'interrupteur `HOME_ASSISTANT.relax_entity_id` est activé dès que le ressenti atteint `temp_off - relax_margin` (ventilateur coupé, puissance réduite), et coupé 0,5 °C plus bas, à toute heure. Un changement à la main (postérieur à la dernière commande, d'après `last_changed`) est respecté jusqu'au prochain allumage. Relax est coupé 30 min après l'extinction, ou à l'allumage suivant s'il est resté actif. Commande sans effet : 3 essais, puis une notification. Interrupteur absent de HA depuis 30 min (l'intégration Edilkamin perd ses interrupteurs si le cloud ne répond pas au démarrage de HA) : une notification, le thermostat continue sans Relax. Option ou thermostat désactivé pendant un Relax activé par l'appli : le ventilateur est rendu. Badge « Relax » à côté de l'état du poêle sur l'accueil.
 
 **Consigne de la clim** : quand l'appli allume la clim (thermostat ou bouton ON du dashboard), elle lui envoie `temp_off` comme consigne. Si `temp_off` est modifié (dashboard ou `/config`) pendant que cette clim chauffe, la nouvelle consigne lui est renvoyée aussitôt. Une clim allumée hors de l'appli (télécommande, appli Sensibo, HA) garde toujours sa propre consigne.
 
@@ -555,6 +560,7 @@ Les notifications push sont envoyées via **[Ntfy](https://ntfy.sh)**, auto-héb
 | 🚗 Poêle éteint | Absence confirmée (géolocalisation) |
 | ✈️ Poêle éteint | Mode vacances actif |
 | ⚠️ Poêle éteint | Extinction sécurité (sonde hors service) |
+| ⚠️ Mode Relax indisponible / sans réponse | Interrupteur Relax absent de HA depuis 30 min, ou 3 commandes sans effet |
 | 🪵 Poêle : remplissage à prévoir | 14 h de chauffe depuis le dernier remplissage (aussi envoyé par email) |
 
 ### Installation Ntfy sur NAS Synology

@@ -314,6 +314,21 @@
         </div>
       </div>
 
+      <h4 class="cfg-sub">Mode Relax du poêle</h4>
+      <div class="cfg-check">
+        <input type="checkbox" id="relax_enabled"
+               {% if config.THERMOSTAT.get('relax_enabled') %}checked{% endif %}>
+        <label for="relax_enabled">Couper le ventilateur à l'approche de la température d'extinction</label>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="relax_margin">Écart sous la température d'extinction (°C)</label>
+          <input type="number" id="relax_margin" min="0.1" max="3" step="0.1"
+                 value="{{ config.THERMOSTAT.get('relax_margin', 0.8) }}">
+          <span class="hint">Relax s'active à cet écart, après 30 min de chauffe, et se coupe 0,5 °C plus bas. Un changement à la main est respecté jusqu'au prochain allumage.</span>
+        </div>
+      </div>
+
       <details class="advanced">
         <summary>Durées et sécurités</summary>
         <div class="advanced-body">
@@ -790,6 +805,11 @@
           <input type="text" id="ha_clim_entity_id" value="{{ config.HOME_ASSISTANT.get('clim_entity_id', '') }}">
           <span class="hint">Ex : climate.clim_est — laisser vide si pas de clim pilotée</span>
         </div>
+        <div class="form-group">
+          <label for="ha_relax_entity_id">Entity ID du mode Relax du poêle</label>
+          <input type="text" id="ha_relax_entity_id" value="{{ config.HOME_ASSISTANT.get('relax_entity_id', '') }}">
+          <span class="hint">Ex : switch.relax_mode</span>
+        </div>
       </div>
       <div class="cfg-actions">
         <button type="button" class="btn-back" onclick="haControl('turn_on')" id="btn-ha-on">
@@ -1253,6 +1273,7 @@
       infoclimat_token:     getVal('infoclimat_token'),
       ha_entity_id:         getVal('ha_entity_id'),
       ha_clim_entity_id:    getVal('ha_clim_entity_id'),
+      ha_relax_entity_id:   getVal('ha_relax_entity_id'),
       email_enabled:        document.getElementById('email_enabled').checked,
       email_sender:         getVal('email_sender'),
       smtp_login:           getVal('smtp_login'),
@@ -1289,6 +1310,8 @@
         sat: { start: getVal('sched_sat_start'), end: getVal('sched_sat_end'), comfort: getVal('sched_sat_comfort') },
         sun: { start: getVal('sched_sun_start'), end: getVal('sched_sun_end'), comfort: getVal('sched_sun_comfort') },
       },
+      relax_enabled: document.getElementById('relax_enabled').checked,
+      relax_margin: parseFloat(getVal('relax_margin')),
       optimal_start_mode: getVal('optimal_start_mode'),
       optimal_start_margin: parseInt(getVal('optimal_start_margin')),
       radiateurs_enabled: document.getElementById('radiateurs_enabled').checked,
@@ -1550,6 +1573,7 @@
       ha_url:               getVal('ha_url'),
       ha_entity_id:         getVal('ha_entity_id'),
       ha_clim_entity_id:    getVal('ha_clim_entity_id'),
+      ha_relax_entity_id:   getVal('ha_relax_entity_id'),
       email_enabled:        document.getElementById('email_enabled').checked,
       email_sender:         getVal('email_sender'),
       smtp_login:           getVal('smtp_login'),
@@ -1585,6 +1609,8 @@
         sat: { start: getVal('sched_sat_start'), end: getVal('sched_sat_end'), comfort: getVal('sched_sat_comfort') },
         sun: { start: getVal('sched_sun_start'), end: getVal('sched_sun_end'), comfort: getVal('sched_sun_comfort') },
       },
+      relax_enabled: document.getElementById('relax_enabled').checked,
+      relax_margin: parseFloat(getVal('relax_margin')),
       optimal_start_mode: getVal('optimal_start_mode'),
       optimal_start_margin: parseInt(getVal('optimal_start_margin')),
       radiateurs_enabled: document.getElementById('radiateurs_enabled').checked,
@@ -1656,6 +1682,7 @@
         setVal('ha_url',             d.ha_url);
         setVal('ha_entity_id',       d.ha_entity_id);
         setVal('ha_clim_entity_id',  d.ha_clim_entity_id);
+        if (d.ha_relax_entity_id != null) setVal('ha_relax_entity_id', d.ha_relax_entity_id);
         setChk('email_enabled',      d.email_enabled);
         setVal('email_sender',       d.email_sender);
         setVal('smtp_login',         d.smtp_login);
@@ -1695,6 +1722,8 @@
             }
           });
         }
+        if (d.relax_enabled != null) setChk('relax_enabled', d.relax_enabled);
+        if (d.relax_margin != null) setVal('relax_margin', d.relax_margin);
         if (d.optimal_start_mode) setVal('optimal_start_mode', d.optimal_start_mode);
         if (d.optimal_start_margin != null) setVal('optimal_start_margin', d.optimal_start_margin);
         if (Array.isArray(d.radiateurs_entities)) {

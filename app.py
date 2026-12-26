@@ -38,6 +38,7 @@ import modules.warmup as warmup_module
 import modules.radiateurs as radiateurs_module
 import modules.presence_watch as presence_watch
 import modules.radiator_mode_watch as radiator_mode_watch
+import modules.relax as relax_module
 import modules.source_watch as source_watch
 import modules.pellet_refill as pellet_refill
 from modules.stock import compute_stock_stats
@@ -1054,6 +1055,14 @@ _scheduler.add_job(
     id="radiator_mode_watch_job",
     misfire_grace_time=300,
 )
+# Mode Relax du poêle : ventilateur coupé à l'approche de la consigne d'extinction
+_scheduler.add_job(
+    lambda: relax_module.check(config.HOME_ASSISTANT, config.THERMOSTAT, config.NTFY),
+    "interval",
+    minutes=5,
+    id="relax_job",
+    misfire_grace_time=120,
+)
 # Surveillance des sources de température mesurée + rappel abonnement Météo-France (alerte ntfy)
 _scheduler.add_job(
     lambda: source_watch.check(config.OBSERVATIONS, config.NTFY),
@@ -1301,6 +1310,7 @@ def index():
         if ha_client.is_clim_configured(config.HOME_ASSISTANT):
             clim_ha = ha_client.get_clim_state(config.HOME_ASSISTANT)
         thermostat_state["running"] = _systems_running(thermostat_state, poele_ha, clim_ha)
+        thermostat_state["relax_active"] = relax_module.is_active(config.HOME_ASSISTANT, poele_ha)
 
         radiateurs_info = _radiateurs_info()
         return render_template("index.html", data=data, config=config, thermostat_state=thermostat_state,
@@ -1420,6 +1430,7 @@ def api_dashboard_refresh():
                 "state": thermostat_state.get("state"),
                 "active_system": thermostat_state.get("active_system"),
                 "running": _systems_running(thermostat_state, poele_ha, clim_ha),
+                "relax_active": relax_module.is_active(config.HOME_ASSISTANT, poele_ha),
                 "enabled": thermostat_state.get("enabled", False),
                 "in_schedule": thermostat_state.get("in_schedule", False),
                 "suspended_until": thermostat_state.get("suspended_until"),
@@ -2538,6 +2549,7 @@ def api_config_save():
                 "token": final_ha_token,
                 "poele_entity_id": str(data.get("ha_entity_id", config.HOME_ASSISTANT.get("poele_entity_id", ""))),
                 "clim_entity_id": str(data.get("ha_clim_entity_id", config.HOME_ASSISTANT.get("clim_entity_id", ""))).strip(),
+                "relax_entity_id": str(data.get("ha_relax_entity_id", config.HOME_ASSISTANT.get("relax_entity_id", ""))).strip(),
                 "auto_control": config.HOME_ASSISTANT.get("auto_control", False),
             },
             "THERMOSTAT": {
@@ -2550,6 +2562,8 @@ def api_config_save():
                 "manual_off_suspend_hours": float(data.get("thermostat_suspend_hours", config.THERMOSTAT.get("manual_off_suspend_hours", 4))),
                 "max_on_hours_without_sensor": max(0.0, float(data.get("thermostat_max_on_no_sensor", config.THERMOSTAT.get("max_on_hours_without_sensor", 3)))),
                 "overheat_margin": max(0.5, float(data.get("thermostat_overheat_margin", config.THERMOSTAT.get("overheat_margin", 1.5)))),
+                "relax_enabled": bool(data.get("relax_enabled", config.THERMOSTAT.get("relax_enabled", False))),
+                "relax_margin": relax_module.validate_margin(data.get("relax_margin", config.THERMOSTAT.get("relax_margin", relax_module.DEFAULT_MARGIN))),
                 "presence_enabled": bool(data.get("thermostat_presence_enabled", config.THERMOSTAT.get("presence_enabled", False))),
                 "person_entities": [e.strip() for e in data.get("person_entities", config.THERMOSTAT.get("person_entities", [])) if e.strip()],
                 "nearby_zone_name": str(data.get("nearby_zone_name", config.THERMOSTAT.get("nearby_zone_name", "nearby"))).strip(),

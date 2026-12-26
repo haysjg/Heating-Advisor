@@ -1279,6 +1279,9 @@ const DashboardRefresh = {
       poeleBadgeEl.innerHTML = poeleOn ? icon('flame') + 'Allumé' : icon('power') + 'Éteint';
     }
 
+    const relaxBadgeEl = card.querySelector('[data-value="relax-badge"]');
+    if (relaxBadgeEl) relaxBadgeEl.hidden = !thermostat.relax_active;
+
     // Mise à jour badge Clim
     const climBadgeEl = card.querySelector('[data-value="clim-badge"]');
     if (climBadgeEl) {

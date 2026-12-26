@@ -373,6 +373,18 @@
         </div>
       </div>
 
+      {% set _relax_margin = config.THERMOSTAT.get('relax_margin', 0.8) %}
+      <div class="rule">
+        <div class="rule-title">Mode Relax : fin de chauffe silencieuse ({{ 'activé' if config.THERMOSTAT.get('relax_enabled') else 'désactivé' }})</div>
+        <div class="rule-desc">
+          Après 30 min de chauffe, le ventilateur du poêle est coupé dès
+          <strong>{{ (config.THERMOSTAT.temp_off - _relax_margin) | round(1) }}°C</strong> ressentis, à toute heure.
+          Il repart sous <strong>{{ (config.THERMOSTAT.temp_off - _relax_margin - 0.5) | round(1) }}°C</strong>.
+          Un changement fait à la main est respecté jusqu'au prochain allumage. Relax est coupé 30 min après
+          l'extinction, pour que la chauffe suivante démarre avec le ventilateur.
+        </div>
+      </div>
+
       <div class="rule">
         <div class="rule-title">Changement de recommandation en cours de chauffe</div>
         <div class="rule-desc">

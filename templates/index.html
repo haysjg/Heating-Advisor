@@ -690,6 +690,7 @@
             <span class="{% if _running.get('poele') %}thermostat-badge-on{% else %}thermostat-badge-off{% endif %}" data-value="poele-badge">
               {% if _running.get('poele') %}{{ icon('flame') }}Allumé{% else %}{{ icon('power') }}Éteint{% endif %}
             </span>
+            <span class="thermostat-badge-off" data-value="relax-badge" title="Mode Relax : ventilateur coupé"{% if not thermostat_state.get('relax_active') %} hidden{% endif %}>{{ icon('moon') }}Relax</span>
           </p>
           <p class="value-sub">
             État Clim :

@@ -100,6 +100,7 @@ HOME_ASSISTANT = {
     "token": "",                          # token d'accès longue durée
     "poele_entity_id": "climate.edilkamin_climate",
     "clim_entity_id": "",                 # entité climate Sensibo (ex: climate.clim_est)
+    "relax_entity_id": "switch.relax_mode",  # mode Relax du poêle (ventilateur coupé)
     "auto_control": False,                # pilotage automatique ON/OFF selon recommandation
     "shelly_temp_entity_id": "sensor.sonde_temperature_temperature",
     "shelly_humidity_entity_id": "sensor.sonde_temperature_humidity",
@@ -120,6 +121,8 @@ THERMOSTAT = {
     "poele_no_start_before_end_minutes": 60,  # pas d'allumage du poêle dans les N dernières minutes de la plage
     "cold_evening_keep_poele_from": 19,   # grand froid : poêle maintenu de cette heure à la fin de plage (0-23)
     "cold_evening_max_outdoor": 5.0,      # grand froid = temp extérieure actuelle ≤ cette valeur (°C)
+    "relax_enabled": False,               # mode Relax automatique (ventilateur du poêle coupé) à l'approche de temp_off
+    "relax_margin": 0.8,                  # Relax dès ressenti ≥ temp_off - cette marge (°C)
     "check_interval_minutes": 10,         # fréquence de vérification
     "manual_off_suspend_hours": 4,        # suspension du thermostat après extinction manuelle (heures)
     "presence_enabled": False,            # mode absent : thermostat en pause si tout le monde est parti
